@@ -126,8 +126,25 @@ function runtimeAssets(optimized) {
 }
 export default defineConfig(({ command }) => {
   const optimized = command === 'build' && !process.env.VITE_ASTRA_COMPILE_URL;
+  const rawApiTarget = process.env.ASTRA_DEV_API_TARGET;
+  let apiTarget;
+  if (command === 'serve' && rawApiTarget) {
+    const parsed = new URL(rawApiTarget);
+    if (
+      parsed.protocol !== 'http:' ||
+      !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) ||
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== '/' ||
+      parsed.search ||
+      parsed.hash
+    )
+      throw new Error('ASTRA_DEV_API_TARGET 必须是本机 HTTP 地址，例如 http://127.0.0.1:8000。');
+    apiTarget = parsed.origin;
+  }
   return {
     base: './',
+    ...(apiTarget ? { server: { proxy: { '/api': { target: apiTarget, changeOrigin: false } } } } : {}),
     define: {
       'import.meta.env.VITE_ASTRA_BROWSER_ASSETS': JSON.stringify(optimized),
       'import.meta.env.VITE_ASTRA_CLANG_VERSION': JSON.stringify(clangVersion),

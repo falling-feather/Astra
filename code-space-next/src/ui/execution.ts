@@ -1,6 +1,7 @@
 import { CodeEditor } from './editor.ts';
 import { icon, esc } from './icons.ts';
 import { MemoryView } from './memory-view.ts';
+import { mountCodeTutor } from './code-ai.ts';
 import { runtimeProfiles } from '../runtime/capabilities.ts';
 import { RuntimeClient } from '../runtime/client.ts';
 import { changesAt, stepOver, valueText } from '../model/trace-state.ts';
@@ -57,14 +58,14 @@ export function mountExecution(root: HTMLElement, options: Options) {
   root.classList.add('execution-workspace');
   root.classList.toggle('compact', !!options.compact);
   root.classList.toggle('full', !options.compact);
-  root.innerHTML = `<div class="execution-toolbar"><div class="toolbar-caption">${icon('code')}<span>${options.compact ? '代码与运行过程' : '执行工作台'}</span><span class="runtime-language">${languageNames[options.language]}</span></div><span class="run-status" role="status">${compiled ? '首次运行将按需准备编译组件' : '修改代码，运行后观察每一步'}</span><div class="run-actions"><button class="button small primary" data-act="run">${icon('play')}运行<span class="key-hint">⌘ / Ctrl ↵</span></button><button class="button small icon-button" title="停止运行" aria-label="停止运行" data-act="stop" disabled>${icon('stop')}</button><button class="button small icon-button" title="重置示例" aria-label="重置示例" data-act="reset">${icon('reset')}</button></div></div>
+  root.innerHTML = `<div class="execution-layout"><div class="execution-main"><div class="execution-toolbar"><div class="toolbar-caption">${icon('code')}<span>${options.compact ? '代码与运行过程' : '执行工作台'}</span><span class="runtime-language">${languageNames[options.language]}</span></div><span class="run-status" role="status">${compiled ? '首次运行将按需准备编译组件' : '修改代码，运行后观察每一步'}</span><div class="run-actions"><button class="button quiet small" type="button" data-ai-toggle aria-expanded="false">${icon('spark')}AI 助教</button><button class="button small primary" data-act="run">${icon('play')}运行<span class="key-hint">⌘ / Ctrl ↵</span></button><button class="button small icon-button" title="停止运行" aria-label="停止运行" data-act="stop" disabled>${icon('stop')}</button><button class="button small icon-button" title="重置示例" aria-label="重置示例" data-act="reset">${icon('reset')}</button></div></div>
   ${engineNote}
   <div class="playback-dock"><div class="step-buttons"><button class="button small icon-button" data-act="first" title="回到开头" aria-label="回到开头">${icon('reset')}</button><button class="button small" data-act="prev">${icon('previous')}上一步</button><button class="button small gold-button" data-act="play">${icon('play')}播放</button><button class="button small" data-act="next">下一步${icon('next')}</button><button class="button small step-extra" data-act="over" title="跳过更深的函数作用域">${icon('over')}步过</button></div><div class="seek-area"><div class="seek-description"><span class="phase-label">等待运行</span><span class="step-count">0 / 0</span></div><input class="trace-seek" type="range" min="0" max="0" value="0" aria-label="执行步骤" disabled></div><label class="speed-label">速度<select class="speed" aria-label="回放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><button class="button small comparison-toggle" data-act="compare" disabled>${icon('compare')}与上次比较</button></div><div class="trace-markers" aria-label="关键执行步骤"></div>
   <details class="trace-export"><summary>${icon('into')}导出 PNG / GIF</summary><div class="trace-export-body"><p>保存当前可视区域。GIF 使用本次运行的快照，导出后会回到原来的步骤。</p><div class="trace-export-buttons"><button class="button quiet small" data-act="export-current" disabled>当前步骤 PNG</button><button class="button quiet small" data-act="export-final" disabled>最终结果 PNG</button></div><fieldset class="trace-export-options" disabled><legend>按步骤生成 GIF · 共 <span class="export-total">0</span> 步</legend><label>从第 <input class="export-start" type="number" min="1" value="1"> 步</label><label>到第 <input class="export-end" type="number" min="1" value="1"> 步</label><label>间隔 <input class="export-interval" type="number" min="1" value="1"> 步</label><label>每步停留 <select class="export-delay"><option value="500">0.5 秒</option><option value="850" selected>0.85 秒</option><option value="1500">1.5 秒</option></select></label></fieldset><p class="trace-export-hint">最多 ${maxGifFrames} 帧；默认选择前 ${maxGifFrames} 步，区间首尾都会保留。可调整范围或间隔。</p><div class="trace-export-buttons"><button class="button quiet small" data-act="export-gif" disabled>生成 GIF</button><button class="button quiet small" data-act="export-cancel" hidden>取消导出</button><span class="export-status" role="status"></span></div></div></details>
   <div class="execution-grid"><section class="source-pane pane"><div class="pane-heading"><span>${icon('code')}${languageFiles[options.language]}</span><button class="text-action" data-act="copy">复制代码</button></div><div class="code-editor-host"></div><div class="source-input"><label for="${key}-stdin">标准输入 <span>程序运行时读取这里的内容</span></label><textarea id="${key}-stdin" class="stdin" rows="2" spellcheck="false" placeholder="例如 18；每次输入单独占一行">${esc(draft.input)}</textarea></div></section>
   <section class="runtime-pane pane"><div class="pane-heading"><span>${icon('layers')}调用与数据</span><span class="scope-badge">尚未运行</span></div><div class="stale-message" hidden>${icon('info')}代码或输入已改变，请重新运行以更新轨迹。</div><div class="runtime-view-tabs"><button data-act="view-flow">执行流</button><button data-act="view-memory">内存与对象</button></div><div class="runtime-canvas"></div><div class="memory-canvas"></div><div class="run-summary"></div></section>
   <aside class="inspector-pane pane"><div class="inspector-tabs"><button class="selected" data-inspector="explain">解释</button><button data-inspector="variables">变量</button><button data-inspector="output">输出</button></div><div class="inspector-content"></div><div class="inspector-note">${icon('info')}逐步回放本次运行。<br>标亮的语句与画面状态一一对应。</div></aside></div>
-  <div class="virtual-files-host"></div><div class="run-comparison" hidden></div>`;
+  <div class="virtual-files-host"></div><div class="run-comparison" hidden></div></div></div>`;
   const select = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const stdin = select<HTMLTextAreaElement>('.stdin');
   const memoryView = new MemoryView(select('.memory-canvas'));
@@ -92,6 +93,11 @@ export function mountExecution(root: HTMLElement, options: Options) {
     (draft.code !== draft.runCode ||
       draft.input !== draft.runInput ||
       JSON.stringify(draft.files) !== JSON.stringify(draft.runFiles || {}));
+  const tutor = mountCodeTutor(root, () => ({
+    language: options.language,
+    code: editor.code,
+    ...(!stale() && result?.error ? { diagnostic: result.error } : {}),
+  }));
   function paintFiles() {
     if (paintedFiles === draft.files && paintedFileResult === result) return;
     paintedFiles = draft.files;
@@ -141,6 +147,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
     select<HTMLButtonElement>('[data-act="run"]').disabled = running || exporting;
     select<HTMLButtonElement>('[data-act="stop"]').disabled = !running;
     select<HTMLButtonElement>('[data-act="reset"]').disabled = exporting;
+    select<HTMLButtonElement>('[data-ai-toggle]').disabled = exporting;
     select<HTMLButtonElement>('[data-act="compare"]').disabled = !previous || !result || exporting;
     select<HTMLSelectElement>('.speed').disabled = exporting;
     const available = !!result && !stale() && !running && !exporting;
@@ -346,12 +353,14 @@ export function mountExecution(root: HTMLElement, options: Options) {
     const savedScroll = editor.view.scrollDOM.scrollTop;
     const grid = select<HTMLElement>('.execution-grid');
     const previousInert = grid.inert;
+    const previousTutorInert = tutor.panel.inert;
     const status = select<HTMLElement>('.export-status');
     const controller = new AbortController();
     const signal = controller.signal;
     exportController = controller;
     exporting = true;
     grid.inert = true;
+    tutor.panel.inert = true;
     grid.classList.add('export-capture');
     syncControls();
     let gif: { close: () => void } | undefined;
@@ -406,6 +415,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
         exporting = false;
         exportController = undefined;
         grid.inert = previousInert;
+        tutor.panel.inert = previousTutorInert;
         grid.classList.remove('export-capture');
         if (result?.frames.length) move(savedIndex);
         editor.view.scrollDOM.scrollTop = savedScroll;
@@ -632,6 +642,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
       exportController?.abort();
       stopPlayback();
       client.cancel();
+      tutor.dispose();
       editor.destroy();
       memoryView.dispose();
       root.removeEventListener('click', onClick);

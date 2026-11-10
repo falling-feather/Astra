@@ -10,6 +10,7 @@ import './styles/memory.css';
 import './styles/college.css';
 import './styles/directory.css';
 import './styles/teaching-studio.css';
+import './styles/code-ai.css';
 import { parseRoute, directoryUrl } from './model/navigation.ts';
 import { isContestId } from './contest/types.ts';
 import { icon, esc } from './ui/icons.ts';

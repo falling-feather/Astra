@@ -36,6 +36,8 @@ Python 使用 3.12+。安装消费 requirements.lock，requirements.txt 仅作�
 
 HTTP 入口不自行执行学生源码。浏览器预检不等于正式判题；隔离 runner、Webhook、外部 issue 与审计外投默认关闭，启用需独立任务和验证。
 
+AI 助教默认关闭，当前支持 DeepSeek；管理员可通过服务端的 `ASTRA_AI_TUTOR_ENABLED`、`ASTRA_AI_TUTOR_API_KEY`、`ASTRA_AI_TUTOR_MODEL` 等环境变量配置。密钥只保存在服务端，不写入前端或提交到仓库。接口需要主站登录；代码空间侧栏仅在学生主动提交时附带当前代码和可选诊断。静态站不能单独提供这个接口，同源代理与目标服务器部署仍需另行配置。
+
 ## 4. 验证
 
 从仓库根目录运行 `.venv/Scripts/python.exe -X utf8 -m pytest backend`；平时优先指定受影响测试文件。无隔离 MySQL 时专项跳过须如实报告，不能把 SQLite 通过当成生产部署证明。
