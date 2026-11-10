@@ -18,6 +18,7 @@
     "check:format": "prettier --check src tests scripts *.json vite.config.js"
   },
   "devDependencies": {
+    "gifuct-js": "2.1.2",
     "happy-dom": "21.0.4",
     "prettier": "3.9.10",
     "typescript": "7.0.2",
@@ -38,6 +39,8 @@
     "@lezer/java": "1.1.5",
     "@yowasp/clang": "22.0.0-git20542-10",
     "codemirror": "6.0.2",
+    "gifenc": "1.0.3",
+    "html-to-image": "1.11.13",
     "pyodide": "314.0.7"
   }
 }

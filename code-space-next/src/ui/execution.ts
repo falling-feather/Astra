@@ -4,6 +4,7 @@ import { MemoryView } from './memory-view.ts';
 import { runtimeProfiles } from '../runtime/capabilities.ts';
 import { RuntimeClient } from '../runtime/client.ts';
 import { changesAt, stepOver, valueText } from '../model/trace-state.ts';
+import { frameIndices, maxGifFrames } from '../model/export-plan.ts';
 import { languageFiles, languageNames } from '../content/curriculum.ts';
 import { drafts, draftKey, toast, type Draft } from '../state.ts';
 import type { Language, TraceFrame, TraceResult } from '../types.ts';
@@ -41,7 +42,9 @@ export function mountExecution(root: HTMLElement, options: Options) {
     playing = false,
     generation = 0,
     disposed = false,
-    running = false;
+    running = false,
+    exporting = false;
+  let exportController: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let compare = false,
     inspector = 'explain';
@@ -57,6 +60,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
   root.innerHTML = `<div class="execution-toolbar"><div class="toolbar-caption">${icon('code')}<span>${options.compact ? '代码与运行过程' : '执行工作台'}</span><span class="runtime-language">${languageNames[options.language]}</span></div><span class="run-status" role="status">${compiled ? '首次运行将按需准备编译组件' : '修改代码，运行后观察每一步'}</span><div class="run-actions"><button class="button small primary" data-act="run">${icon('play')}运行<span class="key-hint">⌘ / Ctrl ↵</span></button><button class="button small icon-button" title="停止运行" aria-label="停止运行" data-act="stop" disabled>${icon('stop')}</button><button class="button small icon-button" title="重置示例" aria-label="重置示例" data-act="reset">${icon('reset')}</button></div></div>
   ${engineNote}
   <div class="playback-dock"><div class="step-buttons"><button class="button small icon-button" data-act="first" title="回到开头" aria-label="回到开头">${icon('reset')}</button><button class="button small" data-act="prev">${icon('previous')}上一步</button><button class="button small gold-button" data-act="play">${icon('play')}播放</button><button class="button small" data-act="next">下一步${icon('next')}</button><button class="button small step-extra" data-act="over" title="跳过更深的函数作用域">${icon('over')}步过</button></div><div class="seek-area"><div class="seek-description"><span class="phase-label">等待运行</span><span class="step-count">0 / 0</span></div><input class="trace-seek" type="range" min="0" max="0" value="0" aria-label="执行步骤" disabled></div><label class="speed-label">速度<select class="speed" aria-label="回放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><button class="button small comparison-toggle" data-act="compare" disabled>${icon('compare')}与上次比较</button></div><div class="trace-markers" aria-label="关键执行步骤"></div>
+  <details class="trace-export"><summary>${icon('into')}导出 PNG / GIF</summary><div class="trace-export-body"><p>保存当前可视区域。GIF 使用本次运行的快照，导出后会回到原来的步骤。</p><div class="trace-export-buttons"><button class="button quiet small" data-act="export-current" disabled>当前步骤 PNG</button><button class="button quiet small" data-act="export-final" disabled>最终结果 PNG</button></div><fieldset class="trace-export-options" disabled><legend>按步骤生成 GIF · 共 <span class="export-total">0</span> 步</legend><label>从第 <input class="export-start" type="number" min="1" value="1"> 步</label><label>到第 <input class="export-end" type="number" min="1" value="1"> 步</label><label>间隔 <input class="export-interval" type="number" min="1" value="1"> 步</label><label>每步停留 <select class="export-delay"><option value="500">0.5 秒</option><option value="850" selected>0.85 秒</option><option value="1500">1.5 秒</option></select></label></fieldset><p class="trace-export-hint">最多 ${maxGifFrames} 帧；默认选择前 ${maxGifFrames} 步，区间首尾都会保留。可调整范围或间隔。</p><div class="trace-export-buttons"><button class="button quiet small" data-act="export-gif" disabled>生成 GIF</button><button class="button quiet small" data-act="export-cancel" hidden>取消导出</button><span class="export-status" role="status"></span></div></div></details>
   <div class="execution-grid"><section class="source-pane pane"><div class="pane-heading"><span>${icon('code')}${languageFiles[options.language]}</span><button class="text-action" data-act="copy">复制代码</button></div><div class="code-editor-host"></div><div class="source-input"><label for="${key}-stdin">标准输入 <span>程序运行时读取这里的内容</span></label><textarea id="${key}-stdin" class="stdin" rows="2" spellcheck="false" placeholder="例如 18；每次输入单独占一行">${esc(draft.input)}</textarea></div></section>
   <section class="runtime-pane pane"><div class="pane-heading"><span>${icon('layers')}调用与数据</span><span class="scope-badge">尚未运行</span></div><div class="stale-message" hidden>${icon('info')}代码或输入已改变，请重新运行以更新轨迹。</div><div class="runtime-view-tabs"><button data-act="view-flow">执行流</button><button data-act="view-memory">内存与对象</button></div><div class="runtime-canvas"></div><div class="memory-canvas"></div><div class="run-summary"></div></section>
   <aside class="inspector-pane pane"><div class="inspector-tabs"><button class="selected" data-inspector="explain">解释</button><button data-inspector="variables">变量</button><button data-inspector="output">输出</button></div><div class="inspector-content"></div><div class="inspector-note">${icon('info')}逐步回放本次运行。<br>标亮的语句与画面状态一一对应。</div></aside></div>
@@ -119,7 +123,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
     syncControls();
   }
   function syncControls() {
-    const valid = !!result?.frames.length && !stale() && !running;
+    const valid = !!result?.frames.length && !stale() && !running && !exporting;
     const end = !valid || index >= result!.frames.length - 1;
     for (const action of ['prev', 'first'])
       select<HTMLButtonElement>(`[data-act="${action}"]`).disabled = !valid || index === 0;
@@ -134,9 +138,17 @@ export function mountExecution(root: HTMLElement, options: Options) {
     seek.value = String(index);
     select('.step-count').textContent =
       `${result?.frames.length ? index + 1 : 0} / ${result?.frames.length || 0}`;
-    select<HTMLButtonElement>('[data-act="run"]').disabled = running;
+    select<HTMLButtonElement>('[data-act="run"]').disabled = running || exporting;
     select<HTMLButtonElement>('[data-act="stop"]').disabled = !running;
-    select<HTMLButtonElement>('[data-act="compare"]').disabled = !previous || !result;
+    select<HTMLButtonElement>('[data-act="reset"]').disabled = exporting;
+    select<HTMLButtonElement>('[data-act="compare"]').disabled = !previous || !result || exporting;
+    select<HTMLSelectElement>('.speed').disabled = exporting;
+    const available = !!result && !stale() && !running && !exporting;
+    for (const action of ['export-current', 'export-final'])
+      select<HTMLButtonElement>(`[data-act="${action}"]`).disabled = !available;
+    select<HTMLButtonElement>('[data-act="export-gif"]').disabled = !available || !result?.frames.length;
+    select<HTMLFieldSetElement>('.trace-export-options').disabled = !available || !result?.frames.length;
+    select<HTMLButtonElement>('[data-act="export-cancel"]').hidden = !exporting;
   }
   function narrative(current: TraceFrame) {
     const changes = changesAt(result!.frames, index);
@@ -298,6 +310,109 @@ export function mountExecution(root: HTMLElement, options: Options) {
     draft.frameIndex = index;
     paint();
   }
+  function resetExportRange() {
+    const count = result?.frames.length || 0;
+    select('.export-total').textContent = String(count);
+    const start = select<HTMLInputElement>('.export-start');
+    const end = select<HTMLInputElement>('.export-end');
+    start.max = end.max = String(Math.max(1, count));
+    start.value = '1';
+    end.value = String(Math.max(1, Math.min(count, maxGifFrames)));
+    select<HTMLInputElement>('.export-interval').value = '1';
+  }
+  async function waitForPaint(signal: AbortSignal) {
+    signal.throwIfAborted();
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    signal.throwIfAborted();
+  }
+  async function exportSnapshot(mode: 'current' | 'final' | 'gif') {
+    if (!result || stale() || running || exporting) return;
+    let steps: number[] = [];
+    try {
+      if (mode === 'gif') {
+        steps = frameIndices(
+          result.frames.length,
+          Number(select<HTMLInputElement>('.export-start').value),
+          Number(select<HTMLInputElement>('.export-end').value),
+          Number(select<HTMLInputElement>('.export-interval').value)
+        );
+      }
+    } catch (error) {
+      select('.export-status').textContent = error instanceof Error ? error.message : '导出范围无效。';
+      return;
+    }
+    stopPlayback();
+    const savedIndex = index;
+    const savedScroll = editor.view.scrollDOM.scrollTop;
+    const grid = select<HTMLElement>('.execution-grid');
+    const previousInert = grid.inert;
+    const status = select<HTMLElement>('.export-status');
+    const controller = new AbortController();
+    const signal = controller.signal;
+    exportController = controller;
+    exporting = true;
+    grid.inert = true;
+    grid.classList.add('export-capture');
+    syncControls();
+    let gif: { close: () => void } | undefined;
+    try {
+      status.textContent = '正在准备导出组件…';
+      const capture = await import('../export/capture.ts');
+      const size = capture.captureSize(grid);
+      const snapshot = async (frameIndex?: number) => {
+        signal.throwIfAborted();
+        if (frameIndex !== undefined && result?.frames.length) {
+          move(frameIndex);
+          editor.revealLine(result.frames[frameIndex].line);
+        }
+        await waitForPaint(signal);
+        return capture.captureCanvas(grid, size, signal);
+      };
+      const fileBase = `astra-${options.language}-${options.lesson.replace(/[^a-z0-9_-]/gi, '-')}`;
+      if (mode !== 'gif') {
+        status.textContent = '正在生成图片…';
+        const frameIndex = mode === 'final' && result.frames.length ? result.frames.length - 1 : index;
+        const canvas = await snapshot(frameIndex);
+        capture.downloadBlob(await capture.pngBlob(canvas, signal), `${fileBase}-${mode}.png`);
+        status.textContent = 'PNG 已生成。';
+      } else {
+        const delay = Number(select<HTMLSelectElement>('.export-delay').value);
+        const worker = new capture.GifWorker();
+        gif = worker;
+        for (const [position, frameIndex] of steps.entries()) {
+          status.textContent = `正在生成 GIF：${position + 1} / ${steps.length} 帧…`;
+          const canvas = await snapshot(frameIndex);
+          if (position === 0) await worker.start(canvas.width, canvas.height, delay, signal);
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          if (!context) throw new Error('浏览器无法读取导出画面。');
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          await worker.add(pixels, signal);
+        }
+        const blob = await worker.finish(signal);
+        signal.throwIfAborted();
+        capture.downloadBlob(blob, `${fileBase}.gif`);
+        status.textContent = `GIF 已生成，共 ${steps.length} 帧。`;
+      }
+    } catch (error) {
+      if (!disposed)
+        status.textContent = signal.aborted
+          ? '导出已取消。'
+          : error instanceof Error
+            ? `导出失败：${error.message}`
+            : '导出失败，请重试。';
+    } finally {
+      gif?.close();
+      if (!disposed) {
+        exporting = false;
+        exportController = undefined;
+        grid.inert = previousInert;
+        grid.classList.remove('export-capture');
+        if (result?.frames.length) move(savedIndex);
+        editor.view.scrollDOM.scrollTop = savedScroll;
+        syncControls();
+      }
+    }
+  }
   function schedule() {
     if (!playing || !result) return;
     const speed = Number(select<HTMLSelectElement>('.speed').value);
@@ -311,7 +426,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
     }, 850 / speed);
   }
   async function run(test?: { input: string; files?: Record<string, string> }) {
-    if (running) return;
+    if (running || exporting) return;
     if (test) {
       draft.input = test.input;
       stdin.value = test.input;
@@ -343,6 +458,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
     draft.runFiles = files;
     index = 0;
     draft.frameIndex = 0;
+    resetExportRange();
     running = false;
     select('.run-status').textContent = next.error
       ? '编译或运行未完成，诊断信息见下方。'
@@ -364,6 +480,11 @@ export function mountExecution(root: HTMLElement, options: Options) {
   const onClick = (event: Event) => {
     const target = (event.target as Element).closest<HTMLElement>('[data-act],[data-frame],[data-inspector]');
     if (!target) return;
+    if (target.dataset.act === 'export-cancel') {
+      exportController?.abort();
+      return;
+    }
+    if (exporting) return;
     if (target.dataset.frame) {
       stopPlayback();
       move(Number(target.dataset.frame));
@@ -380,6 +501,15 @@ export function mountExecution(root: HTMLElement, options: Options) {
       return;
     }
     switch (target.dataset.act) {
+      case 'export-current':
+        void exportSnapshot('current');
+        break;
+      case 'export-final':
+        void exportSnapshot('final');
+        break;
+      case 'export-gif':
+        void exportSnapshot('gif');
+        break;
       case 'view-flow':
         runtimeView = 'flow';
         syncView();
@@ -489,6 +619,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
   select('.speed').addEventListener('change', onSpeed);
   document.addEventListener('visibilitychange', onVisibility);
   if (result) select('.run-status').textContent = `已恢复本课最近的运行 · ${result.frames.length} 个快照`;
+  resetExportRange();
   paint();
   return {
     run,
@@ -498,6 +629,7 @@ export function mountExecution(root: HTMLElement, options: Options) {
     dispose() {
       disposed = true;
       generation++;
+      exportController?.abort();
       stopPlayback();
       client.cancel();
       editor.destroy();

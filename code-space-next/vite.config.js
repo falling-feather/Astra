@@ -39,6 +39,8 @@ const compiledAssets = new Map([
     'wasi-shim-LICENSE-APACHE.txt',
     'pyodide-LICENSE.txt',
     'cpython-LICENSE.txt',
+    'gifenc-LICENSE.txt',
+    'html-to-image-LICENSE.txt',
   ].map((name) => [`licenses/${name}`, new URL(`runtime/licenses/${name}`, import.meta.url)]),
 ]);
 function runtimeAssets(optimized) {

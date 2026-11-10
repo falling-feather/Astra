@@ -127,6 +127,13 @@ export class CodeEditor {
   highlight(line: number, phase: string) {
     this.view.dispatch({ effects: execution.of({ line, phase }) });
   }
+  revealLine(line: number) {
+    if (line > 0 && line <= this.view.state.doc.lines) {
+      this.view.dispatch({
+        effects: EditorView.scrollIntoView(this.view.state.doc.line(line).from, { y: 'center' }),
+      });
+    }
+  }
   clearHighlight() {
     this.view.dispatch({ effects: execution.of(null) });
   }

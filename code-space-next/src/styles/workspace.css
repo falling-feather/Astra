@@ -102,6 +102,77 @@
   padding-left: 7px;
   display: inline-block;
 }
+.trace-export {
+  margin: 10px 0 13px;
+  border: 1px solid #7399bf2c;
+  background: #0d1b2b;
+}
+.trace-export > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  color: #a9c9d6;
+  font-size: 12px;
+}
+.trace-export > summary .icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.trace-export-body {
+  border-top: 1px solid var(--line);
+  padding: 14px;
+}
+.trace-export-body p,
+.trace-export-hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.trace-export-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.trace-export-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 6px;
+  border: 1px solid var(--line);
+  padding: 10px 12px 12px;
+}
+.trace-export-options legend {
+  color: var(--gold);
+  padding: 0 5px;
+  font-size: 11px;
+}
+.trace-export-options label {
+  color: var(--soft);
+  font-size: 11px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.trace-export-options input {
+  width: 66px;
+  padding: 5px 7px;
+}
+.trace-export-options select {
+  padding: 5px 8px;
+}
+.export-status {
+  color: var(--cyan);
+  font-size: 11px;
+}
+.export-capture *,
+.export-capture *::before,
+.export-capture *::after {
+  animation: none !important;
+  transition: none !important;
+}
 .execution-grid {
   display: grid;
   grid-template-columns: minmax(280px, 34fr) minmax(320px, 44fr) minmax(210px, 22fr);

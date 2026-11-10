@@ -14,5 +14,6 @@ Python 使用 `pyodide@314.0.7` 内的 CPython 3.14.2，构建把模块、Wasm�
 - [WASI libc](https://github.com/WebAssembly/wasi-libc/blob/main/LICENSE)：原文保留其指向的组件及许可说明。
 - `@bjorn3/browser_wasi_shim`：保留依赖包中的 MIT 与 Apache 2.0 原文。
 - Pyodide 与 CPython 分别随包提供 MPL 2.0 和 Python 软件基金会许可原文。[Pyodide LICENSE](https://github.com/pyodide/pyodide/blob/314.0.7/LICENSE) · [CPython LICENSE](https://github.com/python/cpython/blob/v3.14.2/LICENSE)
+- 图片与 GIF 导出分别使用 `html-to-image` 和 `gifenc`，两者的 MIT 许可原文也随构建提供。
 
 Java JVM 与 JDK 通过 [CheerpJ 官方 CDN](https://cheerpj.com/docs/overview)按需加载，地址与版本见 [java.worker.js](../src/runtime/java.worker.js)。页面提供 `Built with CheerpJ` 署名；教育和非商业开源用途按其 [Community 条款](https://cheerpj.com/docs/licensing)使用，商业使用及运行时自行托管的条件以该条款为准。本仓库没有复制 CheerpJ 的专有运行组件。
