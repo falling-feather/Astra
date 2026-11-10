@@ -144,7 +144,9 @@ export default defineConfig(({ command }) => {
   }
   return {
     base: './',
+    ...(command === 'serve' ? { cacheDir: `node_modules/.vite-astra-${process.pid}` } : {}),
     ...(apiTarget ? { server: { proxy: { '/api': { target: apiTarget, changeOrigin: false } } } } : {}),
+    optimizeDeps: { include: ['@bjorn3/browser_wasi_shim', 'html-to-image', 'gifenc'] },
     define: {
       'import.meta.env.VITE_ASTRA_BROWSER_ASSETS': JSON.stringify(optimized),
       'import.meta.env.VITE_ASTRA_CLANG_VERSION': JSON.stringify(clangVersion),
