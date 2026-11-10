@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" /><title>浏览器编译组件验证</title>
+  <body>
+    <h1>浏览器编译组件验证</h1>
+    <button id="java">验证 Java 编译运行</button>
+    <pre id="result">尚未开始</pre>
+    <script type="module">
+      const output = document.querySelector('#result');
+      document.querySelector('#java').onclick = () => {
+        const worker = new Worker('/src/runtime/java.worker.js');
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'progress') output.textContent = data.message;
+          else if (data.type === 'result') {
+            output.textContent = JSON.stringify(data.result, null, 2);
+            worker.terminate();
+          }
+        };
+        worker.onerror = (event) => {
+          output.textContent = event.message;
+          worker.terminate();
+        };
+        worker.postMessage({
+          code: 'public class Main {public static void main(String[] args){System.out.println(42);}}',
+          input: '',
+          className: 'Main',
+          runtimeBase: new URL('/runtime/', location.href).href,
+        });
+      };
+    </script>
+  </body>
+</html>

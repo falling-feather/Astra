@@ -1,0 +1,17 @@
+:root {
+  --bg: #09121f;
+  --panel: #101e30;
+  --panel-light: #16283c;
+  --well: #0b1727;
+  --text: #e8edf5;
+  --soft: #b6c5d8;
+  --muted: #8397b0;
+  --line: #7399bf20;
+  --cyan: #75d4dc;
+  --mint: #91d4ba;
+  --gold: #e4be7d;
+  --violet: #b1a0df;
+  --rose: #de9fbd;
+  --sans: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: 'Cascadia Code', 'Consolas', 'Source Code Pro', monospace;
+}

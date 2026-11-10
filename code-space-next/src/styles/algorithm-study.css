@@ -1,0 +1,551 @@
+.algorithm-study {
+  scroll-margin-top: 95px;
+}
+.algorithm-study {
+  margin-top: 30px;
+  border: 1px solid #7b9ab52e;
+  background: #101e30;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.study-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 25px;
+  border-bottom: 1px solid var(--line);
+  background: #142438;
+}
+.study-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.study-heading > div > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+}
+.study-heading small {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #8399b1;
+}
+.study-heading h2 {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  margin-top: 3px;
+}
+.study-heading > a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #85bbc7;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.study-heading > a > .icon {
+  width: 13px;
+  height: 13px;
+}
+.study-tabs {
+  display: flex;
+  gap: 23px;
+  align-items: center;
+  padding: 0 25px;
+  border-bottom: 1px solid var(--line);
+  background: #0e1d2e;
+}
+.study-tabs > button {
+  background: none;
+  color: #8ea4bd;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 15px 0 13px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.study-tabs > button.selected {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.study-content {
+  padding: 26px;
+  min-height: 310px;
+}
+.study-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.7px;
+  color: #87c1c7;
+  margin-bottom: 7px;
+}
+.study-content h3 {
+  font-size: 20px;
+  font-weight: 500;
+  color: #d8e3ef;
+  line-height: 1.7;
+}
+.study-content p {
+  color: #9cb1c8;
+  font-size: 13px;
+  line-height: 2.1;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.study-prerequisite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #7798af;
+  background: #6b99ad08;
+  border: 1px solid #6b99ad22;
+  padding: 10px 12px;
+  border-radius: 4px;
+  margin-top: 18px;
+}
+.study-prerequisite > .icon {
+  width: 15px;
+  height: 15px;
+}
+.study-process {
+  list-style: none;
+  padding: 0;
+  margin: 26px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.study-process > li {
+  background: #182c40;
+  border: 1px solid #729ab02f;
+  border-radius: 4px;
+  padding: 15px 13px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.study-process > li > span {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #d8be89;
+  line-height: 1.9;
+}
+.study-process b {
+  font-weight: 400;
+  font-size: 12px;
+  color: #b4c9dc;
+  line-height: 1.9;
+}
+.algorithm-invariant {
+  border-left: 2px solid var(--gold);
+  background: #d3b57308;
+  padding: 15px 17px;
+}
+.algorithm-invariant > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #d1b77f;
+}
+.algorithm-invariant .icon {
+  width: 14px;
+  height: 14px;
+}
+.algorithm-invariant p {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.study-experiment {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.study-experiment small {
+  font-size: 9px;
+  color: #829cb4;
+}
+.study-experiment h4 {
+  font-size: 15px;
+  color: #d0ddea;
+  font-weight: 500;
+  margin: 4px 0 0;
+}
+.study-experiment p {
+  font-size: 11px;
+  margin-top: 7px;
+  max-width: 460px;
+}
+.study-experiment > .button {
+  font-size: 11px;
+  padding: 9px 12px;
+  min-height: 36px;
+}
+.study-experiment .icon {
+  width: 15px;
+  height: 15px;
+}
+.complexity-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+.complexity-metrics > div {
+  padding: 14px 12px;
+  background: #182b3f;
+  border: 1px solid #7d9ebb32;
+  border-radius: 4px;
+  min-width: 0;
+}
+.complexity-metrics span {
+  display: block;
+  font-size: 10px;
+  color: #819ab3;
+}
+.complexity-metrics b {
+  display: block;
+  font-size: 16px;
+  font-family: var(--mono);
+  font-weight: 400;
+  color: #dcc18d;
+  white-space: nowrap;
+  margin-top: 6px;
+}
+.stability-note {
+  border: 1px solid #a999c144;
+  background: #a999c107;
+  padding: 15px 17px;
+  border-radius: 4px;
+  margin: 22px 0;
+}
+.stability-note > span {
+  font-size: 10px;
+  color: #8c9db6;
+  display: block;
+}
+.stability-note > b {
+  font-size: 13px;
+  font-weight: 400;
+  color: #cbb8e4;
+  display: block;
+  margin-top: 5px;
+}
+.stability-note > p {
+  font-size: 11px;
+  margin-top: 9px;
+}
+.study-content .pitfalls-title {
+  font-size: 16px;
+  margin-top: 26px;
+}
+.algorithm-pitfalls {
+  padding-left: 19px;
+  margin: 12px 0 0;
+  color: #a4b9cf;
+  font-size: 12px;
+  line-height: 2.05;
+}
+.algorithm-pitfalls > li {
+  padding: 5px 0 8px 5px;
+}
+.study-content .complexity-footnote {
+  font-size: 10px;
+  color: #6888a2;
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  margin-top: 18px;
+}
+.complexity-footnote > a {
+  color: #81bec9;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+.complexity-footnote .icon {
+  width: 12px;
+  height: 12px;
+}
+.implementation-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  align-items: center;
+}
+.implementation-heading > .button {
+  font-size: 10px;
+}
+.implementation-languages {
+  display: flex;
+  gap: 9px;
+  margin: 18px 0 12px;
+}
+.implementation-languages > button {
+  border: 1px solid #6d93b43e;
+  background: #182b3f;
+  color: #829fb7;
+  font-size: 11px;
+  padding: 7px 12px;
+  border-radius: 4px;
+}
+.implementation-languages > button.selected {
+  border-color: #74c6d380;
+  color: #a9dde3;
+  background: #73c5d30d;
+}
+.implementation-editor {
+  border: 1px solid #7297b438;
+  border-radius: 5px;
+  background: #0b1728;
+  overflow: hidden;
+}
+.implementation-editor .cm-editor {
+  max-height: 460px;
+  font-size: 12px !important;
+}
+.implementation-editor .cm-scroller {
+  overflow: auto !important;
+}
+.study-content .implementation-caption {
+  font-size: 10px;
+  color: #718ea6;
+  margin-top: 13px;
+}
+.algorithm-quiz {
+  margin-top: 22px;
+}
+.algorithm-quiz fieldset {
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 18px 0 22px;
+  margin: 0;
+}
+.algorithm-quiz legend {
+  font-size: 13px;
+  line-height: 2;
+  color: #c3d2e2;
+  padding-right: 12px;
+}
+.algorithm-quiz legend > span {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: #baa16f;
+  margin-right: 10px;
+}
+.quiz-choice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #15283c;
+  border: 1px solid #7496b12b;
+  padding: 11px 13px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  color: #a9bfd5;
+  font-size: 12px;
+  cursor: pointer;
+}
+.quiz-choice:hover {
+  border-color: #83b4c766;
+}
+.quiz-choice input {
+  margin: 0;
+  accent-color: var(--cyan);
+  width: 14px;
+  height: 14px;
+  box-shadow: none;
+  padding: 0;
+}
+.quiz-choice > .icon {
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  color: var(--mint);
+}
+.quiz-choice.correct {
+  border-color: #90cdb76e;
+  background: #90cdb70a;
+}
+.quiz-explanation {
+  background: #8dbfa609;
+  border-left: 2px solid #8dbfa66e;
+  padding: 11px 14px;
+  margin-top: 13px;
+}
+.quiz-explanation b {
+  font-weight: 500;
+  font-size: 11px;
+  color: #a9d3bd;
+}
+.quiz-explanation p {
+  font-size: 11px;
+  margin-top: 6px;
+}
+.quiz-explanation.is-reconsider {
+  border-color: #c2a16b6e;
+  background: #c2a16b07;
+}
+.quiz-explanation.is-reconsider b {
+  color: var(--gold);
+}
+.quiz-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.quiz-controls > .button {
+  font-size: 11px;
+}
+.quiz-controls .icon {
+  width: 14px;
+  height: 14px;
+}
+.quiz-summary {
+  font-size: 11px;
+  color: #b3cdbd;
+}
+.quiz-note {
+  display: block;
+  font-size: 9px;
+  color: #69859f;
+  margin-top: 15px;
+}
+.algorithm-source-credit {
+  margin-top: 20px;
+  padding: 22px 4px 10px;
+  border-top: 1px solid #829dbf25;
+}
+.oiwiki-credit {
+  font-size: 12px;
+  color: #94ccd4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oiwiki-credit > .icon {
+  width: 15px;
+  height: 15px;
+}
+.oiwiki-credit > .icon:last-child {
+  width: 13px;
+  height: 13px;
+}
+.algorithm-source-credit > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  color: #829cb5;
+  margin-top: 11px;
+  flex-wrap: wrap;
+}
+.algorithm-source-credit a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: #c5edf0;
+}
+.algorithm-source-credit > p {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #5f7f9b;
+  margin-top: 9px;
+}
+.algorithm-bottom-note > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  color: #89aebc;
+  margin-top: 10px;
+}
+.algorithm-bottom-note > a > .icon {
+  width: 12px;
+  height: 12px;
+}
+@keyframes buffer-fill {
+  from {
+    background: #b2a0d333;
+  }
+  to {
+    background: #263044;
+  }
+}
+@media (max-width: 1250px) {
+  .study-heading {
+    padding: 20px;
+  }
+  .study-heading h2 {
+    font-size: 17px;
+  }
+  .study-heading > a {
+    font-size: 9px;
+  }
+  .study-content {
+    padding: 20px;
+  }
+  .study-content h3 {
+    font-size: 18px;
+  }
+  .study-tabs {
+    padding: 0 20px;
+    gap: 19px;
+  }
+  .study-process {
+    gap: 7px;
+  }
+  .study-process > li {
+    display: block;
+    padding: 12px 10px;
+  }
+  .study-process b {
+    display: block;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+  .study-experiment {
+    flex-wrap: wrap;
+  }
+  .complexity-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-settings {
+    gap: 7px;
+  }
+  .buffer-caption > small {
+    display: none;
+  }
+  .stage-settings .phase-indicator {
+    font-size: 7px;
+  }
+}
+@media (max-width: 1000px) {
+  .study-heading {
+    flex-wrap: wrap;
+  }
+  .study-tabs {
+    gap: 17px;
+  }
+  .study-tabs > button {
+    font-size: 11px;
+  }
+  .study-content p {
+    font-size: 12px;
+  }
+  .algorithm-inspector {
+    margin-top: 5px;
+  }
+  .algorithm-source-credit {
+    margin-bottom: 0;
+  }
+}

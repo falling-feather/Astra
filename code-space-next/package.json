@@ -1,0 +1,43 @@
+{
+  "name": "astra-code-space-next",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5180 --strictPort",
+    "build": "tsc --noEmit && node --experimental-strip-types scripts/validate-teaching-pack.mjs && node --experimental-strip-types scripts/prepare-browser-runtime.mjs && vite build",
+    "teaching:merge": "node --experimental-strip-types scripts/merge-teaching-pack.mjs",
+    "package:pages": "node scripts/package-pages.mjs",
+    "package:windows": "node scripts/package-windows.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4180 --strictPort",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:native": "node --experimental-strip-types --test tests/native/*.test.mjs",
+    "test:compiled": "node scripts/build-java-runtime.mjs && node --experimental-strip-types --test --test-concurrency=1 tests/compiled/*.test.mjs",
+    "build:java": "node scripts/build-java-runtime.mjs",
+    "format": "prettier --write src tests scripts *.json vite.config.js",
+    "check:format": "prettier --check src tests scripts *.json vite.config.js"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "prettier": "3.9.10",
+    "typescript": "7.0.2",
+    "vite": "8.3.0"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/lang-cpp": "6.0.3",
+    "@codemirror/lang-java": "6.0.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@lezer/cpp": "1.1.6",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/java": "1.1.5",
+    "@yowasp/clang": "22.0.0-git20542-10",
+    "codemirror": "6.0.2",
+    "pyodide": "314.0.7"
+  }
+}

@@ -1,0 +1,124 @@
+# 星序 · 代码空间
+
+独立的大学程序设计学习前端，位于 `codex/code-space` 工作树的 `code-space-next/`。在项目手册中查看当前集成状态，在发布历史中查看各轮验收结果。[开发者手册](../doc/01-开发者手册.md#41-代码空间独立桌面前端fe-055) · [交付记录](../doc/03-发布历史.md#fe-059)
+
+## 启动
+
+本目录使用 Node 24.20.0 和 pnpm 11.25.0。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+开发预览为 [127.0.0.1:5180](http://127.0.0.1:5180/)。顶栏的“返回星序”读取 `VITE_ASTRA_URL`，默认指向 5173 的观星页。部署时在构建前设为对应主站的完整地址。
+
+左上角“ASTRA / 代码空间”在开发模式下打开天文钟测试页。该页由外层工作区的「测试」目录在 5189 端口提供。构建版默认使用站内首页 `#/`。可在启动或构建前通过 `VITE_CODE_SPACE_HOME_URL` 指定入口地址。[天文钟测试页](http://127.0.0.1:5189/)
+
+```powershell
+pnpm test
+pnpm test:compiled
+pnpm build
+pnpm preview
+```
+
+`pnpm test` 检查课程目录、理解检查、算法、回放及运行器，含调用本机 Python 的定向检查。`pnpm test:compiled` 使用浏览器所用的 Wasm C/C++、Pyodide，以及本机 JDK 17 编译与执行课程程序和边界用例。Java 的浏览器集成另在静态预览中验证。需要检查竞赛模板的本机兼容性时，运行 `pnpm test:native`，可用 `ASTRA_PYTHON`、`ASTRA_CXX` 指定解释器和支持 C++14 的编译器。
+
+## 独立站打包
+
+独立站通过 GitHub Pages 发布，发布源为制品仓库的 `main` 根目录。[独立站](https://falling-feather.github.io/astra-code-space/) · [制品仓库](https://github.com/falling-feather/astra-code-space)
+
+在本目录运行 `pnpm package:pages "../../测试" "../../tmp/astra-code-space-pages"`。第二个参数指定新的输出目录，父目录需已存在。根目录是天文钟首页，`study/` 是课程、程序追踪和算法空间。两边使用相对地址互相跳转，可部署到 GitHub Pages 的仓库子路径。
+
+## Windows 运行包与开服工作台
+
+在 Windows x64 的开发机上，先将 `ASTRA_CADDY_EXE` 和 `ASTRA_CADDY_LICENSE` 环境变量分别指向官方 Caddy Windows x64 可执行文件及其许可文件，再运行 `pnpm package:windows "../../测试" "../../tmp/Astra-Code-Space-Windows-x64"`。第二个参数指定新的输出目录。制品带有 Node、Caddy、站点和编译工具链。双击 `Start-Code-Space.cmd` 可在本机体验；双击 `Start-Workbench.cmd` 可打开开服工作台。[启动、动态解析和目标机接入说明](server/README.md)
+
+## 助教内容工作台
+
+在学习站打开 `#/assistant`。助教可选择现有的 C、Python 或 Java 课程，修改知识点标题和正文，添加带程序代码、标准输入与预期输出的补充例子，并通过试运行检查输出。页面自带操作指南。修改只存在于当前页面会话；点击“导出内容包”下载 JSON，下次可导入文件继续编辑。静态站本身不保存共享数据，也不直接修改线上课程。
+
+发布负责人先审阅助教交来的 JSON，再在本目录执行：
+
+```powershell
+pnpm teaching:merge "助教内容包.json" "src/content/teaching-content.json"
+```
+
+工具校验语言、已有课程、字段和大小，并保留其他课程内容。如果同一课程已有不同版本，默认拒绝写入；比较、人工合并后确需整门课程替换时，可在命令末尾加 `--replace`。替换会覆盖该课程的知识点和全部补充例子，请先核对。合入后需重新构建、部署，学生才能看到；本步骤不代表服务器在线编辑或自动同步。
+
+发布后的 C 补充例子在静态构建时预编译，供学生按源码匹配快速运行。构建会校验内容格式和 C 例子的编译，但不代替审阅教学内容、预期输出或其他语言例子的实际运行。
+
+## 学习流程
+
+C、Python 和 Java 各有八章、40 个学习单元。每课包含前置知识、目标、讲解、易错点、运行观察与理解检查。独立练习提供起始源码、提示、参考解和多组公开用例。自测实际执行当前代码，并核对输出和题目要求的虚拟文件。每个用例可以单独回放。
+
+| 语言 | 学习重点 | 本地示例 |
+| --- | --- | --- |
+| C | 指针与传址、数组与指针、动态内存、结构体、链表、文件与测试 | [指针](http://127.0.0.1:5180/#/lesson/c/pointers) |
+| Python | 容器与对象绑定、类、继承与组合、生成器、异常、文件与模块 | [类与实例](http://127.0.0.1:5180/#/lesson/python/classes) |
+| Java | 构造与封装、引用、多态、接口、泛型集合、异常与资源 | [多态](http://127.0.0.1:5180/#/lesson/java/polymorphism) |
+
+首页的语言入口进入独立目录 `#/learn/<语言>`。目录可搜索或展开章节，课名直接打开 `#/lesson/<语言>/<课名标识>`。单课的固定学习栏提供「快速跳课」，从侧面打开可搜索列表，按 Esc 收起。点「返回课程目录」会展开本课所在章节并定位课名。已有的 `#/learn/<语言>/<课名标识>` 地址沿用这个定位规则。
+
+语言对照连接有实际语义关系的单元。运行课例和完整工作台共享页内草稿与回放位置，编程练习使用独立草稿。刷新后保留最近课程、个人理解标记、理解检查答案和完整自测组数。代码、文件内容与快照随本次页面会话保留。进度是本机学习记录。
+
+## 维护入口
+
+| 内容 | 源码 |
+| --- | --- |
+| 独立课程、章节和语义对照入口 | [curriculum.ts](src/content/curriculum.ts) |
+| 课程结构、练习和问题类型 | [course-types.ts](src/content/course-types.ts) |
+| 哈希路由和学习记录 | [navigation.ts](src/model/navigation.ts) |
+| 课程目录与按需打开的跳转侧栏 | [course-directory.ts](src/ui/course-directory.ts)、[directory-drawer.ts](src/ui/directory-drawer.ts) |
+| 理解检查与多组用例比较 | [learning.ts](src/model/learning.ts)、[exercise.ts](src/ui/exercise.ts) |
+| 逐步回放、虚拟文件、内存和对象图 | [execution.ts](src/ui/execution.ts)、[memory-view.ts](src/ui/memory-view.ts) |
+| C17 的语义采样与实际内存 | [c-runner.ts](src/runtime/c-runner.ts)、[c-memory.ts](src/runtime/c-memory.ts) |
+| CPython 的调用和对象状态 | [python-tracer.py](src/runtime/python-tracer.py) |
+| Java 内存编译和 JVM 对象状态 | [Trace.java](src/runtime/java/astra/Trace.java) |
+| Worker 调度、超时和取消 | [client.ts](src/runtime/client.ts) |
+| 竞赛与基础算法目录 | [algorithm-directory.ts](src/content/algorithm-directory.ts) |
+
+## 算法学习与来源
+
+`#/algorithms` 是独立算法目录，支持名称、缩写、用途检索和分类、难度筛选。每个主题都有可刷新和分享的地址。主题页直接展示实验，点「快速切换算法」打开侧栏。排序与查找的自定义数据放在「编辑输入与案例」中。当前共八类、24 个主题。
+
+| 分类 | 已实现主题 |
+| --- | --- |
+| 搜索与回溯 | DFS、BFS、全排列回溯 |
+| 图论 | Dijkstra、Kahn 拓扑排序、Kruskal 最小生成树 |
+| 动态规划 | 0/1 背包、严格上升子序列 LIS |
+| 数据结构 | 并查集、树状数组、线段树的单点赋值与区间和 |
+| 字符串 | KMP、Trie |
+| 数论 | 欧几里得算法、精确模快速幂、埃氏筛 |
+| 基础方法 | 前缀和、无权活动选择的区间贪心 |
+| 排序与查找 | 冒泡、选择、插入、归并、顺序查找、二分查找 |
+
+知识组织参考 [OI Wiki](https://oi-wiki.org/)，讲解、题目、代码与动态演示由项目结合当前实现编排。每页下方均以“内容来源/思路借鉴-oiwiki”链接到对应资料；顺序查找的逐项检查思路对应枚举，LIS 则明确使用严格上升的变体。来源只在对应的主题清单维护。
+
+每项学习笔记均包括核心思路、性质与边界、完整实现和三题自测，共 72 道理解题。原六项保留 C／Python／JavaScript；新增十八项提供 C++／Python 3 自包含程序，嵌入本次已应用的输入，可复制到本地运行；参加具体题目的评测时需按题面调整输入输出。代码不随回放位置改写。
+
+竞赛主题采用相应的状态表达：DFS／BFS 显示实际调用栈／队列，支持保留当前自定义图切换策略；图论标记正在检查或选中的边；DP 显示状态和转移来源；并查集和线段树显示父子关系；KMP 显示模式对齐；筛法和区间选择分别使用数字格和时间轴。可修改参数、加载边界案例、跳转阶段或回放任意步骤。规模与下标约束由 [input.ts](src/contest/input.ts) 统一校验；演示规模限制不表示算法只适用于该规模。
+
+排序画布继续保留元素身份，归并使用自底向上版本，临时区和写回原数组分别展示，计数中的“写回”只统计写回原数组的元素项数。
+
+## 浏览器编译追踪
+
+程序追踪提供 C、C++17、Python、Java 和 JavaScript。语言课程中的所有例题都可在完整工作台打开。C++ 与 JavaScript 另有基础示例。
+
+- **C17** 通过 Clang 语义树选取观察位置，将真实 C 程序编译为 Wasm 后执行。地址、指针关系、数组及结构体字段来自当前 Wasm 线性内存。运行器标出已登记对象的初始化、部分越界和生存期错误。
+- **Python** 通过 Pyodide 运行 CPython 3.14.2。`sys.settrace` 采集调用、语句、异常和生成器暂停点。对象图展示实际实例、容器、别名、类与继承关系。课程使用标准库和本次实验的虚拟文件。
+- **Java 17** 通过 CheerpJ 的浏览器 JVM 和 JDK 在内存中编译单文件程序，每次以新的 ClassLoader 执行。字段引用、共享对象、继承、接口、实际类型和异常来自本次运行。首次使用需联网加载 JVM。[CheerpJ](https://cheerpj.com/)
+- **C++17** 使用 Clang、libc++ 和 WASI，提供 `<bits/stdc++.h>` 常用标准库兼容头。支持常见容器和 GNU `__int128` 的精确观察。优先队列按堆序列展示。
+- **JavaScript** 使用 JS-Interpreter 的 ES5 基础运行环境。支持变量、函数、数组、输入与输出。[JS-Interpreter 文档](https://neil.fraser.name/software/JS-Interpreter/docs.html)
+
+语言追踪以教学用单文件程序为主，标准库内部大多按整体操作显示。内存图的布局说明名称、目标与类型关系。C 的地址属于 Wasm 线性内存，Python 和 Java 显示对象身份。各语言的准确范围见工作台中的“运行范围”。
+
+同一工作台可复用准备好的运行组件。停止或离开页面时释放 Worker。编辑源码、输入或虚拟文件后，旧轨迹失效。工作台保留最近两次运行供对照，按时间轴比较真正相邻的执行状态。实际执行最多等待 8 秒，准备和编译连续 180 秒无进展时停止，快照与输出各有上限。
+
+### 静态部署
+
+执行 `pnpm build`，将完整 `dist/` 交给静态文件服务。Vite 使用相对资源路径，哈希路由支持根目录和子目录。保留 `assets/`、`runtime/` 与许可证。静态服务需要为 `.wasm` 设置 `application/wasm`，为 `.mjs` 提供 JavaScript MIME 类型。生产预览默认端口为 4180。
+
+静态构建预编译 40 个 C 课程示例和 12 个 C++ 追踪示例。源码与内置课例完全一致时，浏览器下载小型 Wasm 并执行，输入和虚拟文件可独立修改。其他源码按需加载完整 C/C++ 工具链，大文件使用压缩分片与浏览器缓存，重试可复用已完成的分片。浏览器存储不可用时使用本次会话的临时数据。[分片加载](src/runtime/compiler-parts.ts) · [课例匹配](src/runtime/precompiled.ts)
+
+Python 运行资源约 13.5 MB，在首次运行时按需加载。Java 从官方 CDN 准备 JVM，保留页面署名。Java 探针修改后用 `pnpm build:java` 生成 JAR，来源和许可说明见运行资源目录。[运行资源说明](runtime/README.md)

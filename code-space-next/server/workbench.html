@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代码空间 · 开服工作台</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.6 "Microsoft YaHei", sans-serif; background: #091323; color: #e5edf8 }
+    body { max-width: 1050px; margin: 0 auto; padding: 32px 24px 64px }
+    h1, h2, p { margin: 0 0 12px } h1 { font-size: 28px } h2 { font-size: 19px }
+    .sub, .hint { color: #a9bcd1 } .sub { margin-bottom: 28px }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+    section { border: 1px solid #31465e; padding: 22px; background: #101f32 }
+    .wide { grid-column: 1 / -1 } .state { color: #8ddbc7 }
+    label { display: block; margin: 12px 0 5px; color: #c6d3e4 }
+    input { box-sizing: border-box; width: 100%; background: #081626; border: 1px solid #415770; color: white; padding: 10px; font: inherit }
+    button, .link { display: inline-block; margin: 12px 8px 0 0; padding: 9px 14px; background: #c9aa65; color: #081323; border: 0; font: inherit; cursor: pointer; text-decoration: none }
+    button.secondary { background: #263b53; color: #e5edf8 } button:disabled { opacity: .5; cursor: wait }
+    a { color: #98cdec } pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #adc2d9; font-size: 13px; max-height: 250px; overflow-y: auto }
+    .notice { border-left: 3px solid #c9aa65; padding-left: 13px; color: #d9cba9 }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr } .wide { grid-column: auto } }
+  </style>
+</head>
+<body>
+  <h1>星序 · 代码空间开服工作台</h1>
+  <p class="sub">把这个窗口留在服务器上运行。此工作台只允许本机访问。</p>
+  <div class="grid">
+    <section>
+      <h2>01 / 本机体验</h2>
+      <p id="local-state" class="state">正在启动……</p>
+      <a class="link" href="http://127.0.0.1:5191/" target="_blank" rel="noopener">打开代码空间 ↗</a>
+      <button class="secondary" data-action="local">关闭公网并停用自动开服</button>
+      <p class="hint">C/C++ 在本机编译，输入与执行回放仍在浏览器中进行。</p>
+    </section>
+    <section>
+      <h2>02 / 检查网络</h2>
+      <p id="network" class="hint">尚未检查。</p>
+      <button data-action="network">检测本机与出口地址</button>
+      <p class="notice">出口 IP 不等于外网一定能连入；需要路由器转发 80、443 端口，并从其他网络验证。</p>
+    </section>
+    <section>
+      <h2>03 / 同步域名（可选）</h2>
+      <p>固定更新 <strong>codespace.fallingfeather.cn</strong> 的 A 记录，不修改其他主机记录。也可自行在阿里云设置 A 记录。</p>
+      <label for="key-id">阿里云 RAM AccessKey ID</label>
+      <input id="key-id" autocomplete="off" spellcheck="false">
+      <label for="key-secret">AccessKey Secret</label>
+      <input id="key-secret" type="password" autocomplete="off">
+      <button data-action="dns-sync">同步并每 5 分钟检查</button>
+      <button class="secondary" data-action="dns-stop">停止动态解析</button>
+      <p class="hint">初始仅在内存中保存；选择下方自动开服时，凭据会用 Windows 当前用户加密保存。请使用仅有云解析权限的 RAM 账号。</p>
+      <p id="dns-state" class="hint"></p>
+    </section>
+    <section>
+      <h2>04 / 公网 HTTPS</h2>
+      <p>先完成域名解析与路由转发。启动后由内置 Caddy 申请证书，访问者使用用户名 <strong>astra</strong> 和下方口令。</p>
+      <label for="password">访问口令（至少 12 位）</label>
+      <input id="password" autocomplete="off" spellcheck="false">
+      <button data-action="public">启动公网代理</button>
+      <button class="secondary" data-action="auto-save">保存为下次自动开服</button>
+      <button class="secondary" data-action="auto-disable">取消自动开服</button>
+      <p id="public-state" class="hint">未启动。</p>
+      <p id="auto-state" class="hint">未保存自动开服设置。</p>
+      <p class="notice">试用服务一次处理一个编译任务。公开给不特定人群前，仍需部署隔离、限流并做安全验收。</p>
+    </section>
+    <section class="wide">
+      <h2>运行信息</h2>
+      <p id="message" class="hint" role="status"></p>
+      <pre id="log"></pre>
+    </section>
+  </div>
+  <script>
+    const token = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    const byId = id => document.getElementById(id);
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    byId('password').value = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    let passwordTouched = false;
+    byId('password').addEventListener('input', () => { passwordTouched = true; });
+    async function request(path, payload) {
+      const response = await fetch(path, {
+        method: payload === undefined ? 'GET' : 'POST',
+        headers: { 'X-Astra-Token': token, ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '操作失败');
+      return data;
+    }
+    function render(data) {
+      if ('local' in data) byId('local-state').textContent = data.local ? '本机网站正在运行。' : '网站未运行，请检查运行信息。';
+      if ('publicProcess' in data) byId('public-state').textContent = data.publicProcess
+        ? '代理进程已启动： https://codespace.fallingfeather.cn/ 。仍需从其他网络验证。'
+        : '公网代理未运行。';
+      if ('dynamicDns' in data) byId('dns-state').textContent = data.dynamicDns ? '动态解析已启用。更改凭据后可重新保存自动开服设置。' : '动态解析未启用。';
+      if ('autoSaved' in data) byId('auto-state').textContent = data.autoSaved
+        ? '已加密保存；下次启动工作台会自动恢复。修改 DNS 凭据后请重新保存。'
+        : '未保存自动开服设置。';
+      if (data.publicPassword && !passwordTouched) byId('password').value = data.publicPassword;
+      if (data.network) {
+        const n = data.network;
+        byId('network').textContent = '本机地址：' + (n.local.join('、') || '无') + '；出口 IPv4：' +
+          (n.external || '未获取') + '；当前域名 A 记录：' + (n.dns.join('、') || '未查到') +
+          (n.problem ? '；原因：' + n.problem : '') + '。';
+      }
+      if (data.records) byId('log').textContent = data.records.join('\n');
+    }
+    async function refresh() {
+      try { render(await request('/api/status')); } catch (error) { byId('message').textContent = error.message; }
+    }
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      document.querySelectorAll('button').forEach(b => b.disabled = true);
+      byId('message').textContent = '正在处理，请稍候……';
+      const name = button.dataset.action;
+      try {
+        let payload = {};
+        if (name === 'dns-sync') payload = { id: byId('key-id').value, secret: byId('key-secret').value };
+        if (name === 'public') payload = { password: byId('password').value };
+        render(await request('/api/' + name, payload));
+        if (name === 'dns-sync') { byId('key-id').value = ''; byId('key-secret').value = ''; }
+        byId('message').textContent = '操作完成。';
+      } catch (error) { byId('message').textContent = error.message; }
+      finally { document.querySelectorAll('button').forEach(b => b.disabled = false); await refresh(); }
+    });
+    refresh();
+    setInterval(refresh, 4000);
+  </script>
+</body>
+</html>
