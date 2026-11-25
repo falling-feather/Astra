@@ -245,7 +245,11 @@ const server = createServer({ headersTimeout: 10000, requestTimeout: 30000 }, as
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`Astra Code Space: ${address.href}`);
-  if (process.env.ASTRA_OPEN_BROWSER === '1' && process.platform === 'win32') {
+  if (
+    process.platform === 'win32' &&
+    process.env.ASTRA_OPEN_BROWSER === '1' &&
+    process.env.ASTRA_NO_BROWSER !== '1'
+  ) {
     const browser = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', address.href], {
       detached: true, stdio: 'ignore', windowsHide: true,
     });
