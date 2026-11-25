@@ -1,5 +1,38 @@
 {
   "format": "astra-teaching-pack",
   "version": 1,
-  "lessons": []
+  "lessons": [
+    {
+      "language": "c",
+      "lessonId": "functions",
+      "sections": [
+        {
+          "title": "参数进入，返回值离开",
+          "body": "函数把一项任务封装起来。调用时由实参为形参提供初始值，函数体在自己的调用上下文中执行。return 先计算结果，再把它交回调用表达式；调用方可以继续赋值、计算或输出。"
+        },
+        {
+          "title": "调用栈与职责划分",
+          "body": "嵌套调用需要记住返回位置，因此执行过程中会出现调用栈。每次调用有自己的局部状态。把计算函数与输入输出分开，能够用多个参数独立测试计算规则，也能让同一计算在不同界面中复用。"
+        },
+        {
+          "title": "本课的语言规则",
+          "body": "twice 的形参 value 是独立的 int 对象，调用时取得 n 的值副本。声明说明参数与返回类型，函数定义提供计算。之后会用指针参数说明怎样访问调用方对象。"
+        },
+        {
+          "title": "观察实参、形参与返回值",
+          "body": "main 先读取 count，再把这个值传给 sum_to。两个函数各自拥有 count，sum 和 i 也只存在于 sum_to 中。输入 40 时，程序把 1 到 40 逐个加起来得到 820。回放时找到两个调用帧，观察 sum_to 返回后，820 如何交给 printf。"
+        }
+      ],
+      "examples": [
+        {
+          "id": "example-984da97f9fdb4ede",
+          "title": "从 1 加到 n：跟踪一次函数调用",
+          "description": "试着把输入改成 4，先预测结果再运行。观察 main 和 sum_to 的调用关系，找到每次更新 sum 的语句，以及返回值从哪里进入 printf。",
+          "code": "#include <stdio.h>\n\nstatic int sum_to(int count) {\n    int sum = 0;\n    for (int i = 1; i <= count; ++i) {\n        sum += i;\n    }\n    return sum;\n}\n\nint main(void) {\n    int count = 0;\n    if (scanf(\"%d\", &count) != 1 || count < 0 || count > 100) {\n        return 1;\n    }\n    printf(\"%d\\n\", sum_to(count));\n    return 0;\n}\n",
+          "input": "40\n",
+          "expectedOutput": "820\n"
+        }
+      ]
+    }
+  ]
 }

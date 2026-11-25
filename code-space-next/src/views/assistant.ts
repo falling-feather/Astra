@@ -24,6 +24,13 @@ const session = {
   lessonId: 'output',
   dirty: false,
 };
+
+type ExampleCheck = {
+  kind: 'running' | 'passed' | 'mismatch' | 'error' | 'pending';
+  message: string;
+  output?: string;
+};
+
 window.addEventListener('beforeunload', (event) => {
   if (session.dirty) {
     event.preventDefault();
@@ -64,15 +71,30 @@ function exampleFor(language: CourseLanguage, lessonId: string): TeachingExample
 
 export function mountAssistant(root: HTMLElement) {
   let active = selectedLesson();
-  let client: RuntimeClient | undefined;
-  let runGeneration = 0,
-    disposed = false,
-    guideOpen = true;
+  let running: { item: TeachingExample; client: RuntimeClient } | undefined;
+  const checks = new WeakMap<TeachingExample, ExampleCheck>();
+  let disposed = false;
+  let guideOpen = false;
 
-  function cancelRun() {
-    runGeneration++;
-    client?.cancel();
-    client = undefined;
+  function showCheck(item: TeachingExample, check: ExampleCheck) {
+    checks.set(item, check);
+    const index = active.examples.indexOf(item);
+    const label = root.querySelector<HTMLElement>(`[data-run-status="${index}"]`);
+    const output = root.querySelector<HTMLElement>(`[data-run-output="${index}"]`);
+    const button = root.querySelector<HTMLButtonElement>(`[data-studio-action="run"][data-index="${index}"]`);
+    if (!label || !output || !button) return;
+    label.dataset.kind = check.kind;
+    label.textContent = check.message;
+    output.hidden = check.output === undefined;
+    output.textContent = check.output ?? '';
+    button.innerHTML = check.kind === 'running' ? `${icon('stop')}停止试运行` : `${icon('play')}试运行`;
+  }
+  function cancelRun(message = '已停止试运行。') {
+    if (!running) return;
+    const { item, client } = running;
+    running = undefined;
+    client.cancel();
+    showCheck(item, { kind: 'pending', message });
   }
   function markChanged() {
     const index = session.pack.lessons.findIndex(
@@ -103,17 +125,117 @@ export function mountAssistant(root: HTMLElement) {
     if (guide) guideOpen = guide.open;
     const course = getCourse(session.language);
     const lessons = orderedLessons(session.language);
-    root.innerHTML = `<section class="teaching-studio page-enter"><div class="studio-heading"><div><span class="eyebrow gold">ASTRA · TEACHING STUDIO</span><h1>助教内容工作台</h1><p>编辑课程知识点与程序例子，导出后交给管理员审核发布。</p></div><div class="studio-actions"><button class="button quiet" data-studio-action="choose-file">${icon('book')}导入内容包</button><input type="file" accept=".json,application/json" data-file-import hidden><button class="button gold-button" data-studio-action="export">${icon('into')}导出内容包</button></div></div><p class="studio-draft-status" role="status">内容包中有 ${session.pack.lessons.length} 门课程 · ${session.dirty ? '修改尚未导出' : '当前没有未导出的修改'}</p><div class="studio-message" role="status"></div>
-    <details class="studio-guide" ${guideOpen ? 'open' : ''}><summary>操作指南 · 第一次使用请看这里</summary><div class="studio-guide-grid"><div><h2>从一个知识点开始</h2><ol><li>选择语言和课程，直接修改知识点标题、正文，也可以添加新知识点。正文按纯文本显示，保留换行。</li><li>在“程序演示例子”中填写代码、输入和预期输出；点击“试运行”核对结果。新增例子会先带入一个现有示例供修改。</li><li>点击“导出内容包”下载 JSON 文件，发给负责发布的人。下次可导入该文件继续编辑。</li></ol><p>编辑只保留在当前浏览器会话中；导出并交付后，经管理员检查和重新发布才会影响学生页面。当前例子支持标准输入，暂不配置虚拟文件。</p></div><div><h2>示例：C 语言输出</h2><p>选择 C 语言的“输出”相关课程，新增例子后可以这样写：</p><pre><code>#include &lt;stdio.h&gt;
+    const enter = root.querySelector('.teaching-studio') ? '' : ' page-enter';
+    root.innerHTML = `<section class="teaching-studio${enter}">
+      <header class="studio-heading">
+        <div class="studio-identity">
+          <span class="studio-emblem" aria-hidden="true">${icon('book')}</span>
+          <div><h1>助教内容工作台</h1><p>编辑知识点、试运行例题，再把内容包交给管理员发布。</p></div>
+        </div>
+        <div class="studio-actions">
+          <button class="button quiet" data-studio-action="choose-file">导入内容包</button>
+          <input type="file" accept=".json,application/json" data-file-import hidden>
+          <button class="button gold-button" data-studio-action="export">${icon('into')}导出内容包</button>
+        </div>
+      </header>
+      <div class="studio-status-bar">
+        <p class="studio-draft-status" role="status">内容包中有 ${session.pack.lessons.length} 门课程 · ${session.dirty ? '修改尚未导出' : '当前没有未导出的修改'}</p>
+        <p class="studio-message" role="status"></p>
+      </div>
+      <details class="studio-guide" ${guideOpen ? 'open' : ''}>
+        <summary>${icon('info')}操作指南</summary>
+        <div class="studio-guide-grid">
+          <div>
+            <ol>
+              <li>选择课程，编辑知识点的标题和正文。右侧会同步显示学生看到的文字。</li>
+              <li>添加程序例子，填写要观察的现象、代码、标准输入和预期输出。点击「试运行」核对结果。</li>
+              <li>导出 JSON 交给管理员审核发布。下次打开工作台，可以导入同一文件继续编辑。</li>
+            </ol>
+            <p>刷新前请先导出草稿。例子支持标准输入。自定义 C 程序首次运行需要准备编译组件，Java 首次运行需要联网。</p>
+          </div>
+          <div>
+            <h2>C 语言例子 · 输出</h2>
+            <pre><code>#include &lt;stdio.h&gt;
 
 int main(void) {
     printf("Hello, Astra!\\n");
     return 0;
-}</code></pre><p>标准输入留空；预期输出填写 <code>Hello, Astra!</code>。运行结果一致后再导出。改写后的 C 代码首次试运行可能需要下载编译组件；Java 运行需要联网。</p></div></div></details>
-    <div class="studio-layout"><div class="studio-editor"><section class="studio-block"><div class="studio-block-head"><div><span class="eyebrow">01 / SELECT A LESSON</span><h2>选择现有课程</h2></div></div><div class="studio-selects"><label>编程语言<select data-studio-language>${courseLanguages.map((language) => `<option value="${language}" ${language === session.language ? 'selected' : ''}>${esc(languageNames[language])}</option>`).join('')}</select></label><label>知识点所在课程<select data-studio-lesson>${course.chapters.map((chapter) => `<optgroup label="${esc(chapter.title)}">${chapter.lessons.map((id) => `<option value="${esc(id)}" ${id === session.lessonId ? 'selected' : ''}>${esc(lessons.find((lesson) => lesson.id === id)!.title)}</option>`).join('')}</optgroup>`).join('')}</select></label></div><p class="studio-hint">可在多门课程之间切换；本次修改会暂存在工作台中。</p></section>
-    <section class="studio-block"><div class="studio-block-head"><div><span class="eyebrow">02 / EXPLAIN</span><h2>知识点课文</h2><p>每个知识点由一个标题和一段正文组成。</p></div><button class="button quiet small" data-studio-action="add-section" ${active.sections.length >= 30 ? 'disabled' : ''}>＋ 添加知识点</button></div><div class="studio-edit-list">${active.sections.map((section, i) => `<article class="studio-edit-card"><div class="studio-item-heading"><b>知识点 ${String(i + 1).padStart(2, '0')}</b><button class="text-action" data-studio-action="remove-section" data-index="${i}" ${active.sections.length === 1 ? 'disabled' : ''}>删除</button></div><label>标题<input data-section="${i}" data-field="title" maxlength="100" value="${esc(section.title)}"></label><label>正文<textarea data-section="${i}" data-field="body" rows="5" maxlength="8000">${esc(section.body)}</textarea></label></article>`).join('')}</div></section>
-    <section class="studio-block"><div class="studio-block-head"><div><span class="eyebrow">03 / DEMONSTRATE</span><h2>程序演示例子</h2><p>补充例子不会替换课程原有的运行示例。</p></div><button class="button quiet small" data-studio-action="add-example" ${active.examples.length >= 30 ? 'disabled' : ''}>＋ 添加程序例子</button></div>${active.examples.length ? `<div class="studio-edit-list">${active.examples.map((example, i) => `<article class="studio-edit-card"><div class="studio-item-heading"><b>程序例子 ${String(i + 1).padStart(2, '0')}</b><button class="text-action" data-studio-action="remove-example" data-index="${i}">删除</button></div><label>例子标题<input data-example="${i}" data-field="title" maxlength="100" value="${esc(example.title)}"></label><label>例子说明<textarea data-example="${i}" data-field="description" rows="2" maxlength="4000">${esc(example.description)}</textarea></label><label>程序代码<textarea class="studio-code" data-example="${i}" data-field="code" rows="8" spellcheck="false" maxlength="65536">${esc(example.code)}</textarea></label><div class="studio-io"><label>标准输入<textarea class="studio-code" data-example="${i}" data-field="input" rows="3" spellcheck="false" maxlength="65536">${esc(example.input)}</textarea></label><label>预期输出<textarea class="studio-code" data-example="${i}" data-field="expectedOutput" rows="3" spellcheck="false" maxlength="65536">${esc(example.expectedOutput)}</textarea></label></div><div class="studio-example-actions"><button class="button quiet small" data-studio-action="run" data-index="${i}">${icon('play')}试运行</button><span data-run-status="${i}" role="status">运行后可核对预期输出。</span></div><pre class="studio-run-output" data-run-output="${i}" hidden></pre></article>`).join('')}</div>` : '<p class="studio-empty">还没有补充例子。点击“添加程序例子”，从一个可运行的模板开始。</p>'}</section></div><aside class="studio-preview"><div class="studio-preview-heading"><span>学生视角</span><span>实时预览</span></div><div class="studio-preview-body"></div><p class="studio-hint">此处仅供预览；只有导出、合入并重新发布后，学生才会看到。</p></aside></div></section>`;
+}</code></pre>
+            <p>标准输入留空，预期输出填写 <code>Hello, Astra!</code>。</p>
+          </div>
+        </div>
+      </details>
+      <div class="studio-layout">
+        <div class="studio-editor">
+          <section class="studio-block studio-course-picker">
+            <div class="studio-block-head">
+              <h2>选择课程</h2>
+              <div class="studio-jump" aria-label="跳到本课">
+                <button class="button quiet small" data-studio-action="jump-sections">知识点</button>
+                <button class="button quiet small" data-studio-action="jump-examples">程序例子</button>
+              </div>
+            </div>
+            <div class="studio-selects">
+              <label>编程语言<select data-studio-language>${courseLanguages.map((language) => `<option value="${language}" ${language === session.language ? 'selected' : ''}>${esc(languageNames[language])}</option>`).join('')}</select></label>
+              <label>课程<select data-studio-lesson>${course.chapters.map((chapter) => `<optgroup label="${esc(chapter.title)}">${chapter.lessons.map((id) => `<option value="${esc(id)}" ${id === session.lessonId ? 'selected' : ''}>${esc(lessons.find((lesson) => lesson.id === id)!.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+            </div>
+          </section>
+          <section class="studio-block" data-studio-section="sections">
+            <div class="studio-block-head">
+              <h2>知识点课文</h2>
+              <button class="button quiet small" data-studio-action="add-section" ${active.sections.length >= 30 ? 'disabled' : ''}>＋ 添加知识点</button>
+            </div>
+            <div class="studio-edit-list">${active.sections
+              .map(
+                (section, i) => `
+              <article class="studio-edit-card">
+                <div class="studio-item-heading"><b>知识点 ${i + 1}</b><button class="text-action" data-studio-action="remove-section" data-index="${i}" aria-label="删除知识点 ${i + 1}" ${active.sections.length === 1 ? 'disabled' : ''}>删除</button></div>
+                <label>标题<input data-section="${i}" data-field="title" maxlength="100" value="${esc(section.title)}"></label>
+                <label>正文<textarea data-section="${i}" data-field="body" rows="4" maxlength="8000">${esc(section.body)}</textarea></label>
+              </article>`
+              )
+              .join('')}</div>
+          </section>
+          <section class="studio-block" data-studio-section="examples">
+            <div class="studio-block-head">
+              <h2>程序演示例子</h2>
+              <button class="button quiet small" data-studio-action="add-example" ${active.examples.length >= 30 ? 'disabled' : ''}>＋ 添加程序例子</button>
+            </div>
+            ${
+              active.examples.length
+                ? `<div class="studio-edit-list">${active.examples
+                    .map(
+                      (example, i) => `
+              <article class="studio-edit-card">
+                <div class="studio-item-heading"><b>程序例子 ${i + 1}</b><button class="text-action" data-studio-action="remove-example" data-index="${i}" aria-label="删除程序例子 ${i + 1}">删除</button></div>
+                <label>例子标题<input data-example="${i}" data-field="title" maxlength="100" value="${esc(example.title)}"></label>
+                <label>例子说明<textarea data-example="${i}" data-field="description" rows="2" maxlength="4000">${esc(example.description)}</textarea></label>
+                <label>程序代码<textarea class="studio-code" data-example="${i}" data-field="code" rows="8" spellcheck="false" maxlength="65536">${esc(example.code)}</textarea></label>
+                <div class="studio-io">
+                  <label>标准输入<textarea class="studio-code" data-example="${i}" data-field="input" rows="3" spellcheck="false" maxlength="65536">${esc(example.input)}</textarea></label>
+                  <label>预期输出<textarea class="studio-code" data-example="${i}" data-field="expectedOutput" rows="3" spellcheck="false" maxlength="65536">${esc(example.expectedOutput)}</textarea></label>
+                </div>
+                <div class="studio-example-actions"><button class="button quiet small" data-studio-action="run" data-index="${i}">${icon('play')}试运行</button><span data-run-status="${i}" role="status">运行后可核对预期输出。</span></div>
+                <pre class="studio-run-output" data-run-output="${i}" hidden></pre>
+              </article>`
+                    )
+                    .join('')}</div>`
+                : '<p class="studio-empty">可基于本课的运行示例添加补充例子。</p>'
+            }
+          </section>
+        </div>
+        <aside class="studio-preview" aria-label="学生预览">
+          <div class="studio-preview-heading"><b>学生预览</b><span>随编辑更新</span></div>
+          <div class="studio-preview-body" tabindex="0" aria-label="课程预览内容"></div>
+          <p class="studio-hint">发布后，学生才能在课程里看到这些修改。</p>
+        </aside>
+      </div>
+    </section>`;
     preview();
+    for (const item of active.examples) {
+      const check = checks.get(item);
+      if (check) showCheck(item, check);
+    }
   }
   function lessonChange(language: CourseLanguage, id: string) {
     session.language = language;
@@ -122,37 +244,50 @@ int main(void) {
     render();
   }
   async function runExample(index: number) {
-    cancelRun();
-    const item = active.examples[index],
-      language = active.language;
-    if (!item?.code.trim()) {
-      status('请先填写程序代码。', true);
+    const item = active.examples[index];
+    if (running?.item === item) {
+      cancelRun();
       return;
     }
-    const token = ++runGeneration;
-    const runStatus = root.querySelector<HTMLElement>(`[data-run-status="${index}"]`)!;
-    const output = root.querySelector<HTMLElement>(`[data-run-output="${index}"]`)!;
+    if (!item?.code.trim()) {
+      if (item) showCheck(item, { kind: 'error', message: '请先填写程序代码。' });
+      return;
+    }
+    cancelRun();
+    const request = { item, client: new RuntimeClient() };
+    running = request;
     const expected = item.expectedOutput;
-    runStatus.textContent = '正在准备运行环境……';
-    output.hidden = true;
-    client = new RuntimeClient();
+    showCheck(item, { kind: 'running', message: '正在准备运行环境…' });
     try {
-      const result = await client.run({ language, code: item.code, input: item.input }, (message) => {
-        if (!disposed && token === runGeneration) runStatus.textContent = message;
+      const result = await request.client.run(
+        { language: active.language, code: item.code, input: item.input },
+        (message) => {
+          if (!disposed && running === request) showCheck(item, { kind: 'running', message });
+        }
+      );
+      if (disposed || running !== request) return;
+      const matches = matchOutput(result.stdout, expected);
+      showCheck(item, {
+        kind: result.error ? 'error' : matches ? 'passed' : 'mismatch',
+        message: result.error
+          ? '运行未完成，请查看诊断。'
+          : matches
+            ? '输出与预期一致。'
+            : '输出与预期不同。',
+        output: result.error || result.stdout || '（无标准输出）',
       });
-      if (disposed || token !== runGeneration) return;
-      runStatus.textContent = result.error
-        ? '运行未完成，请查看诊断。'
-        : matchOutput(result.stdout, expected)
-          ? '运行成功，输出与预期一致。'
-          : '运行成功，但输出与预期不同。';
-      output.hidden = false;
-      output.textContent = result.error || result.stdout || '（无标准输出）';
     } catch (error) {
-      if (!disposed && token === runGeneration) {
-        runStatus.textContent = '运行未完成。';
-        output.hidden = false;
-        output.textContent = error instanceof Error ? error.message : String(error);
+      if (!disposed && running === request) {
+        showCheck(item, {
+          kind: 'error',
+          message: '运行未完成。',
+          output: error instanceof Error ? error.message : String(error),
+        });
+      }
+    } finally {
+      if (running === request) {
+        running = undefined;
+        request.client.cancel();
       }
     }
   }
@@ -175,23 +310,20 @@ int main(void) {
       session.dirty = false;
       root.querySelector<HTMLElement>('.studio-draft-status')!.textContent =
         `已导出 ${valid.lessons.length} 门课程 · 继续修改后请再次导出`;
-      status('内容包已下载。请将 JSON 文件交给负责审核和发布的人。');
+      status('已生成内容包。请将 JSON 文件交给负责审核和发布的人。');
     } catch (error) {
       status(error instanceof Error ? error.message : String(error), true);
     }
   }
   async function importFile(file: File) {
-    if (
-      session.pack.lessons.length &&
-      !window.confirm('导入会替换当前工作台中的内容。请确认已导出需要保留的修改。')
-    )
-      return;
     try {
       if (file.size > maxFileBytes) throw new Error('内容包不能超过 8 MiB。');
       const pack = parseTeachingPack(
         JSON.parse(await file.text()),
         (language, id) => !!getLesson(language, id)
       );
+      if (disposed) return;
+      if (session.dirty && !window.confirm('当前有尚未导出的修改。继续导入会替换这些修改。')) return;
       session.pack = pack;
       session.dirty = false;
       if (pack.lessons[0]) {
@@ -202,7 +334,7 @@ int main(void) {
       render();
       status(`已导入 ${pack.lessons.length} 门课程，可以继续编辑。`);
     } catch (error) {
-      status(error instanceof Error ? error.message : '内容包无法读取。', true);
+      if (!disposed) status(error instanceof Error ? error.message : '内容包无法读取。', true);
     }
   }
   const input = (event: Event) => {
@@ -220,18 +352,17 @@ int main(void) {
         field === 'input' ||
         field === 'expectedOutput')
     ) {
-      active.examples[Number(example)][field] = target.value;
+      const item = active.examples[Number(example)];
+      if (item[field] === target.value) return;
+      item[field] = target.value;
+      if ((field === 'code' || field === 'input' || field === 'expectedOutput') && checks.has(item)) {
+        const message = '内容已修改，请重新试运行。';
+        if (running?.item === item) cancelRun(message);
+        else showCheck(item, { kind: 'pending', message });
+      }
     } else return;
-    const wasRunning = !!client;
-    cancelRun();
     markChanged();
     preview();
-    if (wasRunning) {
-      root
-        .querySelectorAll<HTMLElement>('[data-run-status]')
-        .forEach((node) => (node.textContent = '内容已修改，请重新试运行。'));
-      root.querySelectorAll<HTMLElement>('[data-run-output]').forEach((node) => (node.hidden = true));
-    }
   };
   const change = (event: Event) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
@@ -253,10 +384,21 @@ int main(void) {
     if (!target || target.disabled) return;
     const index = Number(target.dataset.index);
     switch (target.dataset.studioAction) {
+      case 'jump-sections':
+      case 'jump-examples':
+        root
+          .querySelector(`[data-studio-section="${target.dataset.studioAction.slice(5)}"]`)
+          ?.scrollIntoView({ block: 'start' });
+        break;
       case 'add-section':
         active.sections.push({ title: '', body: '' });
         markChanged();
         render();
+        root
+          .querySelector<HTMLInputElement>(
+            `[data-section="${active.sections.length - 1}"][data-field="title"]`
+          )
+          ?.focus();
         break;
       case 'remove-section':
         if (active.sections.length > 1) {
@@ -269,6 +411,11 @@ int main(void) {
         active.examples.push(exampleFor(active.language, active.lessonId));
         markChanged();
         render();
+        root
+          .querySelector<HTMLInputElement>(
+            `[data-example="${active.examples.length - 1}"][data-field="title"]`
+          )
+          ?.focus();
         break;
       case 'remove-example':
         active.examples.splice(index, 1);
