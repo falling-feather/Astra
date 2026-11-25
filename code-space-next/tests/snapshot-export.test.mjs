@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decompressFrames, parseGIF } from 'gifuct-js';
-import { frameIndices, fitExportSize } from '../src/model/export-plan.ts';
+import { frameIndices, fitExportSize, wholeTraceRange } from '../src/model/export-plan.ts';
 import { GifSequenceEncoder } from '../src/export/gif-encoder.ts';
 import { GifWorker } from '../src/export/capture.ts';
 
@@ -12,9 +12,23 @@ test('按用户选择的区间和间隔导出，包括区间最后一步', () =>
   assert.throws(() => frameIndices(121, 1, 121, 1), /120/);
 });
 
+test('长轨迹默认覆盖第一步和最后一步，并且不超过 GIF 帧上限', () => {
+  for (const total of [1, 119, 120, 121, 238, 239, 240, 2500]) {
+    const { start, end, interval } = wholeTraceRange(total);
+    const indices = frameIndices(total, start, end, interval);
+    assert.equal(indices[0], 0);
+    assert.equal(indices.at(-1), total - 1);
+    assert.ok(indices.length <= 120);
+    if (total <= 120) assert.equal(indices.length, total);
+    else assert.throws(() => frameIndices(total, start, end, interval - 1), /120/);
+  }
+});
+
 test('图像按容器比例缩小，不改变宽高比', () => {
   assert.deepEqual(fitExportSize(800, 500), { width: 800, height: 500 });
   assert.deepEqual(fitExportSize(2800, 1400), { width: 1400, height: 700 });
+  assert.deepEqual(fitExportSize(800, 500, 'png'), { width: 1600, height: 1000 });
+  assert.deepEqual(fitExportSize(1800, 1800, 'png'), { width: 1600, height: 1600 });
   assert.throws(() => fitExportSize(0, 100), /尺寸/);
 });
 

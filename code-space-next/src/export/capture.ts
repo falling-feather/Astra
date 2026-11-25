@@ -7,11 +7,11 @@ export interface CaptureSize {
   height: number;
 }
 
-export function captureSize(element: HTMLElement): CaptureSize {
+export function captureSize(element: HTMLElement, format: 'png' | 'gif'): CaptureSize {
   const bounds = element.getBoundingClientRect();
   const sourceWidth = Math.round(bounds.width),
     sourceHeight = Math.round(bounds.height);
-  return { sourceWidth, sourceHeight, ...fitExportSize(sourceWidth, sourceHeight) };
+  return { sourceWidth, sourceHeight, ...fitExportSize(sourceWidth, sourceHeight, format) };
 }
 
 export async function captureCanvas(element: HTMLElement, size: CaptureSize, signal: AbortSignal) {

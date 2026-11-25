@@ -123,11 +123,14 @@
   border-top: 1px solid var(--line);
   padding: 14px;
 }
-.trace-export-body p,
 .trace-export-hint {
-  color: var(--muted);
-  font-size: 11px;
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
   line-height: 1.7;
+}
+.trace-export-hint.is-invalid {
+  color: #ffb1ad;
 }
 .trace-export-buttons {
   display: flex;
@@ -172,6 +175,12 @@
 .export-capture *::after {
   animation: none !important;
   transition: none !important;
+}
+.export-capture * {
+  scrollbar-width: none;
+}
+.export-capture .runtime-view-tabs button {
+  white-space: nowrap;
 }
 .execution-grid {
   display: grid;
