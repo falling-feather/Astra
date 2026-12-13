@@ -5,22 +5,24 @@ import type { AlgorithmKey } from '../content/algorithm-directory.ts';
 import {
   getLesson,
   getTraceExample,
+  getPublishedTeachingLesson,
   isCourseLanguage,
   type LessonId,
   type CourseLanguage,
 } from '../content/curriculum.ts';
 
+export type TraceOrigin = 'sample' | 'exercise' | `teaching/${string}`;
 export type Route =
   | { page: 'home' }
   | { page: 'assistant' }
   | { page: 'learn'; language: CourseLanguage; lesson?: LessonId }
   | { page: 'lesson'; language: CourseLanguage; lesson: LessonId }
-  | { page: 'trace'; language: Language; lesson: LessonId }
+  | { page: 'trace'; language: Language; lesson: LessonId; source?: TraceOrigin }
   | { page: 'missing'; language: CourseLanguage; lesson: string }
   | { page: 'algorithm-index'; missing?: string }
   | { page: 'algorithms'; algorithm: AlgorithmKey };
 export function parseRoute(hash: string): Route {
-  const [page, rawLanguage, rawLesson] = hash.replace(/^#\/?/, '').split('/');
+  const [page, rawLanguage, rawLesson, ...rest] = hash.replace(/^#\/?/, '').split('/');
   if (page === 'assistant') return { page: 'assistant' };
   if (page === 'algorithms') {
     if (!rawLanguage) return { page: 'algorithm-index' };
@@ -35,10 +37,26 @@ export function parseRoute(hash: string): Route {
       ? (rawLanguage as Language)
       : 'c';
     const id = rawLesson || (page === 'trace' ? 'functions' : 'output');
-    if (page === 'trace')
-      return getTraceExample(language, id)
-        ? { page, language, lesson: id }
-        : { page: 'missing', language: isCourseLanguage(language) ? language : 'c', lesson: id };
+    if (page === 'trace') {
+      const missing = {
+        page: 'missing' as const,
+        language: isCourseLanguage(language) ? language : ('c' as const),
+        lesson: id,
+      };
+      if (!getTraceExample(language, id)) return missing;
+      const source = rest.join('/');
+      if (!source) return { page, language, lesson: id };
+      if (!isCourseLanguage(language)) return missing;
+      if (source === 'exercise' && getLesson(language, id)?.exercise)
+        return { page, language, lesson: id, source };
+      if (
+        rest.length === 2 &&
+        rest[0] === 'teaching' &&
+        getPublishedTeachingLesson(language, id)?.examples.some((item) => item.id === rest[1])
+      )
+        return { page, language, lesson: id, source: `teaching/${rest[1]}` };
+      return missing;
+    }
     const courseLanguage = isCourseLanguage(language) ? language : 'c';
     if (page === 'learn' && !rawLesson) return { page, language: courseLanguage };
     return getLesson(courseLanguage, id)

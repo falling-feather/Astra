@@ -1,0 +1,40 @@
+:is(.editor, .code-editor-host) .cm-editor .execution-line,
+.trace-ribbon {
+  background: linear-gradient(90deg, #c6a15640, #bf98461a);
+  box-shadow: inset 2px 0 var(--gold);
+}
+:is(.editor, .code-editor-host) .cm-editor .execution-before {
+  background: linear-gradient(90deg, #4489b645, transparent);
+  box-shadow: inset 2px 0 var(--aqua);
+}
+:is(.editor, .code-editor-host) .cm-editor .execution-line.in-flight {
+  background: none;
+  box-shadow: none;
+}
+.trace-ribbon {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+:is(.scope, .scope-card).departing {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+.travel-value {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 4;
+  color: #fff4ce;
+  font: 600 18px var(--mono);
+  padding: 1px 9px;
+  background: #3d2d1a;
+  border: 1px solid #edc987;
+  box-shadow: 0 0 18px #ebbc675c;
+  border-radius: 18px;
+}
+:not(.array-values).current-value {
+  display: inline-block;
+}

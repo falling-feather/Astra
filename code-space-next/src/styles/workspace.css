@@ -885,6 +885,7 @@
   top: 73px;
   z-index: 8;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 17px;
   background: #122337;
@@ -897,6 +898,44 @@
   display: flex;
   align-items: center;
   gap: 7px;
+}
+.step-modes {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #7c9bb044;
+  background: #0b192a;
+}
+.step-modes > button {
+  min-height: 29px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  color: var(--soft);
+  background: transparent;
+  font: 600 12px var(--sans);
+  cursor: pointer;
+}
+.step-modes > button[aria-pressed='true'] {
+  border-color: #e4be7d50;
+  background: #e4be7d20;
+  color: var(--gold);
+}
+.step-modes > button:focus-visible,
+.trace-key-steps button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.step-modes > button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.step-extra[hidden],
+.trace-step-context[hidden],
+.trace-step-delta[hidden],
+.trace-key-steps[hidden],
+[data-act='expand-steps'][hidden] {
+  display: none;
 }
 .step-buttons > .button {
   font-size: 12px;
@@ -917,15 +956,15 @@
   color: var(--text);
 }
 .seek-area {
-  flex: 1;
-  min-width: 65px;
+  flex: 1 1 140px;
+  min-width: 94px;
 }
 .seek-description {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
-  color: #7f9cb4;
+  font-size: 11px;
+  color: var(--soft);
   margin-bottom: 8px;
   gap: 10px;
 }
@@ -975,41 +1014,86 @@
 .comparison-toggle {
   font-size: 10px;
 }
-.trace-markers {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 12px;
+.trace-step-context {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 7px 10px 7px 12px;
+  border: 1px solid #7399bf30;
+  border-left: 2px solid #e4be7d79;
+  background: #0e1c2e;
 }
-.trace-markers > button {
-  font-size: 9px;
-  border: 0;
-  background: transparent;
-  color: #627f9b;
-  padding: 3px 6px;
+.trace-step-current {
   display: flex;
-  gap: 5px;
   align-items: center;
-  transition: color 0.15s;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
-.trace-markers > button > span {
-  height: 3px;
-  width: 3px;
-  background: #617f9b;
-  border-radius: 50%;
+.trace-step-copy {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px 14px;
+  flex-wrap: wrap;
 }
-.trace-markers > button > small {
+.trace-step-title {
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.trace-step-range {
+  color: var(--soft);
+  font-size: 11px;
+}
+.trace-step-delta {
+  flex-basis: 100%;
+  color: var(--cyan);
   font-family: var(--mono);
-  font-size: 8px;
-  color: #4e6c87;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
-.trace-markers > button.selected,
-.trace-markers > button:hover {
+.trace-key-steps {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  overflow-x: auto;
+  padding: 3px;
+}
+.trace-key-steps > button {
+  display: flex;
+  flex: 1 0 86px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid #7399bf30;
+  color: var(--soft);
+  background: #0a1726;
+  font: 11px var(--sans);
+  cursor: pointer;
+}
+.trace-key-steps > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trace-key-steps > button > small {
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.trace-key-steps > button[aria-current='step'] {
+  border-color: #e4be7d60;
+  background: #251f20;
   color: var(--gold);
 }
-.trace-markers > button.selected > span {
-  background: var(--gold);
+.trace-key-steps > button:hover:not(:disabled) {
+  border-color: #e4be7d80;
+}
+.trace-key-steps > button:disabled {
+  cursor: default;
 }
 .workspace-footnote {
   display: flex;
@@ -1137,12 +1221,6 @@
 .compact .speed-label {
   font-size: 0;
   gap: 0;
-}
-.compact .step-extra {
-  display: none;
-}
-.compact .trace-markers {
-  margin-top: 8px;
 }
 .run-comparison {
   padding: 17px 20px;

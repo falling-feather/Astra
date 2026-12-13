@@ -1,0 +1,361 @@
+/* 星空为整站的底纸，工作区域用黄铜细线划出层次。 */
+:root {
+  --soft: #bdcbd5;
+  --muted: #a2b6c8;
+  --panel: #0a1a28c4;
+  --well: #081724;
+  --panel-light: #162837;
+  --cyan: #9ed7df;
+  --foil: url('../../starlight/gold-leaf.svg');
+}
+body {
+  font: 16px/1.7 var(--sans);
+}
+.mast {
+  gap: 18px;
+}
+body:is([data-page='trace'], [data-page='algorithms']) {
+  --nav: 64px;
+}
+#main-content :is(.trace-page, .algorithm-shell) {
+  padding-top: 16px;
+}
+.tools {
+  justify-self: end;
+}
+.return-astra {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 14px var(--song);
+  color: var(--gold);
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.menu a {
+  white-space: nowrap;
+}
+#main-content {
+  min-width: 0;
+}
+body:not([data-page='home']) #sky:after {
+  background:
+    radial-gradient(ellipse at 79% 4%, #09172b61, transparent 57%),
+    linear-gradient(140deg, #091624b0, #071521ba 65%, #091521dd);
+}
+#main-content
+  :where(
+    .button,
+    button,
+    input,
+    select,
+    textarea,
+    fieldset,
+    details,
+    article,
+    section,
+    aside,
+    .pane,
+    .scope-card,
+    .quiz-question,
+    .exercise-constraints,
+    .code-ai-panel,
+    .studio-block,
+    .study-experiment,
+    .contest-workbench,
+    .index-topic-card,
+    .scene-value
+  ) {
+  border-radius: 0;
+}
+#main-content :is(.button, .text-action) {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+#main-content .button {
+  min-height: 37px;
+  padding: 8px 14px;
+  box-shadow: none;
+}
+#main-content .button.icon-button {
+  padding: 7px;
+  min-width: 34px;
+}
+.button:is(.primary, .gold-button),
+.button:is(.primary, .gold-button):hover:not(:disabled) {
+  color: #152129;
+  border: 0;
+  background:
+    linear-gradient(110deg, #82542229, #f7ca8220),
+    var(--foil) #e6c58c;
+  font-family: var(--song);
+  font-weight: 680;
+  clip-path: polygon(
+    0 5px,
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0 calc(100% - 5px)
+  );
+}
+.button:is(.primary, .gold-button):hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.button:is(.primary, .gold-button):focus-visible {
+  outline: 2px solid #091c29;
+  outline-offset: -4px;
+}
+.button.quiet,
+.button.icon-button {
+  border-color: var(--rule);
+  background: #13283b4d;
+  color: #e2dccb;
+}
+#main-content .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.eyebrow.gold {
+  color: var(--gold);
+}
+:is(.trace-page, .algorithm-index, .algorithm-shell, .teaching-studio) {
+  --gutter: clamp(20px, 4.6vw, 112px);
+  max-width: 1870px;
+  padding: clamp(20px, 3.5vh, 48px) var(--gutter) 70px;
+  margin: auto;
+}
+.breadcrumb,
+.content-navigation-row {
+  color: var(--soft);
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.route-error {
+  max-width: 720px;
+  margin: 10vh auto;
+  padding: 20px;
+}
+.route-error p {
+  margin: 20px 0;
+}
+@media (max-width: 1230px) {
+  .return-astra span {
+    display: none;
+  }
+  .mast {
+    gap: 12px;
+  }
+  .menu {
+    gap: 2vw;
+  }
+}
+@media (max-width: 970px) {
+  .mast {
+    margin-inline: 3vw;
+  }
+  .menu {
+    gap: 1.6vw;
+  }
+  .menu a {
+    font-size: 14px;
+  }
+  .tools {
+    gap: 0;
+  }
+  .return-astra {
+    margin-right: 3px;
+  }
+}
+@media (max-width: 870px) {
+  .menu {
+    gap: 0;
+  }
+  .menu a {
+    font-size: 16px;
+  }
+  .return-astra span {
+    display: inline;
+  }
+}
+@media (max-width: 575px) {
+  .return-astra span {
+    display: none;
+  }
+  .brand small,
+  .brand b {
+    display: none;
+  }
+  .brand {
+    white-space: nowrap;
+  }
+  .tools .icon-btn {
+    width: 34px;
+  }
+  .content-navigation-actions,
+  .directory-controls {
+    flex-wrap: wrap;
+  }
+  .mast {
+    margin-inline: 4vw;
+  }
+}
+
+/* 助教编辑与学生预览沿用相同的课文排印。 */
+.studio-heading {
+  padding-bottom: 22px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.studio-identity .overline {
+  margin-bottom: 8px;
+}
+.teaching-studio .studio-guide {
+  margin: 12px 0 22px;
+  background: transparent;
+  border: 0;
+  border-block: 1px solid var(--line);
+}
+.studio-guide > summary {
+  font-size: 15px;
+  padding: 13px 0;
+  color: var(--gold);
+}
+.teaching-studio
+  :is(
+    .studio-hint,
+    .studio-status-bar,
+    .studio-draft-status,
+    .studio-message,
+    .studio-guide ol,
+    .studio-guide p,
+    .studio-item-heading b,
+    .studio-editor label,
+    .studio-preview-heading
+  ) {
+  font-size: 14px;
+  line-height: 1.85;
+}
+.teaching-studio .studio-layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(335px, 1fr);
+  gap: 4vw;
+}
+.teaching-studio :is(.studio-block, .studio-edit-card, .studio-preview, .studio-preview-example) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.studio-editor .studio-block {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 26px;
+}
+.studio-editor :is(.studio-block-head, .studio-item-heading) {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.studio-editor .studio-edit-card {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  min-width: 0;
+  position: relative;
+  padding-left: 18px;
+  border-left: 1px solid var(--rule);
+}
+.studio-editor .studio-edit-card:before {
+  content: '✦';
+  position: absolute;
+  top: 22px;
+  left: -8px;
+  color: var(--gold);
+  background: #0a1927;
+}
+.studio-editor :is(textarea, input, select) {
+  font-size: 16px;
+  line-height: 1.8;
+  background: #071724c7;
+  border-color: var(--line);
+}
+.studio-editor textarea:not(.studio-code) {
+  font-family: var(--song);
+}
+.teaching-studio .studio-preview {
+  position: sticky;
+  top: 24px;
+  background:
+    linear-gradient(115deg, #1a33417a, #0e202837),
+    url('../../starlight/dome.png') right bottom/auto 135px no-repeat;
+  padding: 24px 2vw;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+.studio-preview .studio-preview-body {
+  padding-bottom: 120px;
+  max-height: calc(100svh - 165px);
+  overflow: auto;
+}
+.studio-preview-body h2 {
+  font: 500 29px var(--song);
+  color: #f7dfaf;
+}
+.studio-preview-body .studio-preview-sections {
+  counter-reset: section;
+}
+.studio-preview .studio-preview-sections section {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+  padding: 18px 0 0;
+}
+.studio-preview .studio-preview-sections h3 {
+  font: 500 21px/1.5 var(--song);
+}
+.studio-preview .studio-preview-sections h3:before {
+  counter-increment: section;
+  content: counter(section, decimal-leading-zero);
+  margin-right: 14px;
+  color: var(--gold);
+  font-family: var(--roman);
+}
+.studio-preview .studio-preview-body p {
+  font: 420 16px/1.95 var(--song);
+  color: #dfe6e1;
+  white-space: pre-line;
+}
+@media (max-width: 960px) {
+  .teaching-studio .studio-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .studio-editor,
+  .teaching-studio .studio-preview {
+    width: 100%;
+    position: static;
+  }
+  .studio-preview .studio-preview-body {
+    max-height: none;
+  }
+}
+@media (max-width: 630px) {
+  .studio-heading,
+  .studio-actions,
+  .studio-item-heading,
+  .studio-jump,
+  .studio-block-head,
+  .studio-status-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .teaching-studio :is(.studio-selects, .studio-io, .studio-guide-grid) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teaching-studio .studio-preview {
+    padding-inline: 15px;
+  }
+}

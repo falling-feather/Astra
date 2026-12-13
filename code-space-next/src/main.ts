@@ -1,5 +1,6 @@
 import './styles/base.css';
-import './styles/home.css';
+import '../starlight/base.css';
+import '../starlight/pages.css';
 import './styles/course.css';
 import './styles/workspace.css';
 import './styles/algorithm.css';
@@ -13,47 +14,71 @@ import './styles/teaching-studio.css';
 import './styles/code-ai.css';
 import { parseRoute, directoryUrl } from './model/navigation.ts';
 import { isContestId } from './contest/types.ts';
-import { icon, esc } from './ui/icons.ts';
+import '../starlight/replay-motion.css';
+import './styles/observatory.css';
+import './styles/reader.css';
+import './styles/playback.css';
+import './styles/atlas.css';
+import { esc } from './ui/icons.ts';
+import { mountMast } from '../starlight/mast.ts';
+import { makeSky } from '../starlight/sky.ts';
 
 const app = document.getElementById('app')!;
 const astraUrl = import.meta.env.VITE_ASTRA_URL || 'http://127.0.0.1:5173/observatory.html#galaxy=code';
-const codeSpaceHomeUrl =
-  import.meta.env.VITE_CODE_SPACE_HOME_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5189/' : '#/');
-app.innerHTML = `<header class="app-header"><a class="brand" href="${esc(codeSpaceHomeUrl)}" aria-label="代码空间首页">${icon('star')}<span>ASTRA</span><i>/</i><strong>代码空间</strong></a><nav class="primary-nav" aria-label="主导航"><a href="${directoryUrl('python')}" data-nav="python">Python</a><a href="${directoryUrl('c')}" data-nav="c">C</a><a href="${directoryUrl('java')}" data-nav="java">Java</a><span class="nav-separator"></span><a href="#/trace/c/functions" data-nav="trace">程序追踪</a><a href="#/algorithms" data-nav="algorithms">算法空间</a><a href="#/assistant" data-nav="assistant">助教工作台</a></nav><a class="return-astra" href="${esc(astraUrl)}">返回星序${icon('arrow')}</a></header><main id="main-content" tabindex="-1"></main>`;
-const outlet = document.getElementById('main-content')!;
+const mast = mountMast(import.meta.env.VITE_CODE_SPACE_HOME_URL || '#/', astraUrl);
+const outlet = mast.root,
+  sky = makeSky();
+const traceLink = app.querySelector<HTMLAnchorElement>('[data-trace]')!;
+const courseLink = app.querySelector<HTMLAnchorElement>('.menu a:nth-child(2)')!;
+history.scrollRestoration = 'manual';
 let dispose: (() => void) | undefined;
 let navigationGeneration = 0;
+let previous: ReturnType<typeof parseRoute> | undefined;
+let readingPosition = 0;
+let runRequest = '';
+outlet.addEventListener('click', (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+  runRequest = (event.target as Element).closest<HTMLAnchorElement>('a[data-run-trace]')?.hash || '';
+});
 async function navigate(focusContent = false) {
   const generation = ++navigationGeneration;
   dispose?.();
   dispose = undefined;
   const route = parseRoute(location.hash);
+  const requested = runRequest === location.hash && !!runRequest;
+  runRequest = '';
+  if (previous?.page === 'lesson') readingPosition = window.scrollY;
+  const returning =
+    route.page === 'lesson' &&
+    previous?.page === 'trace' &&
+    previous.language === route.language &&
+    previous.lesson === route.lesson
+      ? (previous.source ?? 'sample')
+      : undefined;
+  previous = route;
   outlet.setAttribute('aria-busy', 'true');
-  app.dataset.page = route.page;
-  for (const element of app.querySelectorAll<HTMLAnchorElement>('[data-nav]')) {
-    const selected =
-      route.page === 'algorithms' || route.page === 'algorithm-index'
-        ? element.dataset.nav === 'algorithms'
+  app.dataset.page = document.body.dataset.page = route.page;
+  mast.select(
+    route.page === 'home'
+      ? 0
+      : route.page === 'trace'
+        ? 2
         : route.page === 'assistant'
-          ? element.dataset.nav === 'assistant'
-          : route.page === 'trace'
-            ? element.dataset.nav === 'trace'
-            : route.page === 'learn' || route.page === 'lesson'
-              ? element.dataset.nav === route.language
-              : false;
-    element.classList.toggle('active', selected);
-    if (selected)
-      element.setAttribute(
-        'aria-current',
-        route.page === 'lesson' || route.page === 'algorithms' ? 'location' : 'page'
-      );
-    else element.removeAttribute('aria-current');
-  }
+          ? 4
+          : route.page === 'algorithms' || route.page === 'algorithm-index'
+            ? 3
+            : 1
+  );
+  if (route.page !== 'home') sky.mode(false);
+  if (route.page === 'learn' || route.page === 'lesson') courseLink.href = directoryUrl(route.language);
+  if (route.page === 'trace') traceLink.href = location.hash;
+  if (route.page === 'learn') traceLink.href = `#/trace/${route.language}/${route.lesson ?? 'functions'}`;
+  outlet.replaceChildren();
   try {
     if (route.page === 'home') {
       const view = await import('./views/home.ts');
       if (generation !== navigationGeneration) return;
-      dispose = view.mountHome(outlet);
+      dispose = view.mountHome(outlet, sky);
     } else if (route.page === 'assistant') {
       const view = await import('./views/assistant.ts');
       if (generation !== navigationGeneration) return;
@@ -61,15 +86,15 @@ async function navigate(focusContent = false) {
     } else if (route.page === 'learn') {
       const view = await import('./views/learn.ts');
       if (generation !== navigationGeneration) return;
-      dispose = view.mountLearn(outlet, route.language, route.lesson);
+      view.mountLearn(outlet, route.language, route.lesson);
     } else if (route.page === 'lesson') {
       const view = await import('./views/lesson.ts');
       if (generation !== navigationGeneration) return;
-      dispose = view.mountLesson(outlet, route.language, route.lesson);
+      dispose = view.mountLesson(outlet, route.language, route.lesson, returning);
     } else if (route.page === 'trace') {
       const view = await import('./views/trace.ts');
       if (generation !== navigationGeneration) return;
-      dispose = view.mountTrace(outlet, route.language, route.lesson);
+      dispose = view.mountTrace(outlet, route.language, route.lesson, route.source, requested);
     } else if (route.page === 'missing') {
       outlet.innerHTML = `<section class="route-error"><h1>没有找到这节课程</h1><p>${esc(route.lesson)} 不在当前语言的学习目录中。</p><a class="button primary" href="${directoryUrl(route.language)}">查看完整目录</a></section>`;
     } else if (route.page === 'algorithm-index') {
@@ -100,10 +125,18 @@ async function navigate(focusContent = false) {
     route.page === 'home'
       ? '代码空间 · 星序 Astra'
       : `${route.page === 'trace' ? '程序追踪' : heading || '学习内容'} · 代码空间`;
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  window.scrollTo({ top: returning ? readingPosition : 0, behavior: 'instant' });
+  if (returning) {
+    const target = outlet.querySelector<HTMLElement>(
+      returning === 'exercise' ? '#panel-exercise' : '#panel-observe'
+    );
+    const r = target?.getBoundingClientRect();
+    if (r && (r.top > innerHeight - 80 || r.bottom < 80))
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
   const directoryPosition =
     route.page === 'learn' && route.lesson
-      ? outlet.querySelector<HTMLElement>('.course-directory-lesson.is-current')
+      ? outlet.querySelector<HTMLElement>('.lesson-row.is-current')
       : null;
   directoryPosition?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   if (focusContent) (directoryPosition ?? outlet).focus({ preventScroll: true });

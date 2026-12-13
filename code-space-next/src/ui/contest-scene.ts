@@ -2,6 +2,36 @@ import type { ContestFrame, ScenePanel, SceneNode } from '../contest/types.ts';
 import { esc, icon } from './icons.ts';
 const NS = 'http://www.w3.org/2000/svg';
 type GraphPanel = Extract<ScenePanel, { kind: 'graph' | 'tree' }>;
+// 以编号最小的点为基准固定图的方向，切换起点或 DFS / BFS 时保留同一张图。
+function layeredPlot(panel: GraphPanel): Plot | undefined {
+  const first = panel.nodes[0];
+  if (!first) return;
+  const layers = [[first.id]];
+  const seen = new Set([first.id]);
+  for (const layer of layers) {
+    const next: string[] = [];
+    for (const { from, to } of panel.edges) {
+      const id = layer.includes(from) ? to : layer.includes(to) ? from : undefined;
+      if (id && !seen.has(id)) {
+        next.push(id);
+        seen.add(id);
+      }
+    }
+    if (next.length > 4 || layers.length > 8) return;
+    if (next.length) layers.push(next);
+  }
+  if (seen.size !== panel.nodes.length || layers.length < 2) return;
+  const plot: Plot = new Map();
+  layers.forEach((layer, i) =>
+    layer.forEach((id, row) => {
+      plot.set(id, {
+        x: 105 + (790 * i) / (layers.length - 1),
+        y: 225 + (row - (layer.length - 1) / 2) * Math.min(245, 308 / Math.max(1, layer.length - 1)),
+      });
+    })
+  );
+  return plot;
+}
 function positions(panel: GraphPanel) {
   const map = new Map<string, { x: number; y: number }>();
   if (panel.kind === 'graph') {
@@ -59,23 +89,88 @@ function positions(panel: GraphPanel) {
   });
   return map;
 }
+export type Plot = Map<string, { x: number; y: number }>;
+export type SceneActions = {
+  positions: Plot;
+  pick?: (index: number) => void;
+  seekCell?: (key: string) => void;
+  pause: () => void;
+};
+
 class GraphPainter {
+  private panel?: GraphPanel;
   private svg: SVGSVGElement;
   private nodes = new Map<string, SVGGElement>();
-  constructor(
-    private host: HTMLElement,
-    private tree: boolean,
-    private key: number
-  ) {
+  private tree: boolean;
+  private key: number;
+  private actions: SceneActions;
+  constructor(host: HTMLElement, tree: boolean, key: number, actions: SceneActions) {
+    this.tree = tree;
+    this.key = key;
+    this.actions = actions;
     host.innerHTML = `<div class="scene-graph-viewport"><svg class="contest-graph" viewBox="0 0 1000 460" role="img"><defs><marker id="scene-arrow-${key}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#819eb8"/></marker></defs><g class="scene-edges"></g><g class="scene-nodes"></g><circle class="graph-cursor" r="34" cx="0" cy="0" fill="none"/></svg></div><div class="scene-graph-legend"><span><i class="gold"></i>当前位置</span><span><i class="cyan"></i>候选／已发现</span><span><i class="mint"></i>完成／已选关系</span></div>`;
     this.svg = host.querySelector('svg')!;
   }
+  private interactiveNode(node: SVGGElement, id: string) {
+    this.svg.setAttribute('role', 'group');
+    node.dataset.point = id;
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('role', 'button');
+    let drag: { x: number; y: number; moved: boolean } | undefined;
+    const select = () => this.actions.pick?.(Number(id.slice(1)));
+    node.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        select();
+      }
+    };
+    node.onpointerdown = (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      this.actions.pause();
+      drag = { x: e.clientX, y: e.clientY, moved: false };
+      node.setPointerCapture(e.pointerId);
+    };
+    node.onpointermove = (e) => {
+      if (!drag || !this.panel || !node.hasPointerCapture(e.pointerId)) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+      drag.moved = true;
+      this.svg.classList.add('positioning');
+      const m = this.svg.getScreenCTM();
+      if (!m) return;
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      const x = Math.min(942, Math.max(58, pt.x)),
+        y = Math.min(396, Math.max(60, pt.y));
+      if ([...this.actions.positions].some(([key, p]) => key !== id && Math.hypot(p.x - x, p.y - y) < 81))
+        return;
+      this.actions.positions.set(id, { x, y });
+      this.paint(this.panel);
+    };
+    const release = () => {
+      drag = undefined;
+      this.svg.classList.remove('positioning');
+    };
+    node.onpointerup = () => {
+      const pick = drag && !drag.moved;
+      release();
+      if (pick) select();
+    };
+    node.onlostpointercapture = release;
+    node.onpointercancel = release;
+  }
   paint(panel: GraphPanel) {
+    this.panel = panel;
     this.svg.setAttribute(
       'aria-label',
       `${panel.title}，${panel.nodes.length} 个节点、${panel.edges.length} 条关系${panel.current ? `，当前位置 ${panel.nodes.find((node) => node.id === panel.current)?.label}` : ''}。${panel.caption || ''}`
     );
-    const p = positions(panel);
+    const saved = this.actions.positions;
+    const editable = this.actions.pick && !this.tree;
+    if (editable && saved.size !== panel.nodes.length) {
+      saved.clear();
+      for (const [id, point] of layeredPlot(panel) ?? positions(panel)) saved.set(id, point);
+    }
+    const p = editable ? saved : positions(panel);
     this.svg.setAttribute(
       'viewBox',
       `0 0 1000 ${this.tree ? Math.max(460, ...Array.from(p.values(), (point) => point.y + 55)) : 460}`
@@ -127,7 +222,8 @@ class GraphPainter {
         node = document.createElementNS(NS, 'g');
         node.innerHTML = this.tree
           ? `<rect class="node-body" x="${-width / 2}" y="-23" width="${width}" height="46" rx="6"/><text class="node-label" text-anchor="middle"/><text class="node-detail" text-anchor="middle"/><text class="node-terminal" text-anchor="end"/>`
-          : '<circle class="node-body" r="25"/><text class="node-label" text-anchor="middle" y="6"/><text class="node-detail" text-anchor="middle" y="45"/>';
+          : '<circle class="node-halo" r="45"/><circle class="node-orbit" r="34"/><path class="star-mark" d="M0 -44L4 -35L0 -30L-4 -35Z"/><circle class="node-body" r="25"/><text class="node-label" text-anchor="middle" y="6"/><text class="node-detail" text-anchor="middle" y="45"/>';
+        if (this.actions.pick && !this.tree) this.interactiveNode(node, info.id);
         this.nodes.set(info.id, node);
         this.svg.querySelector('.scene-nodes')!.append(node);
       }
@@ -160,7 +256,12 @@ class GraphPainter {
 export class ContestScene {
   private hosts: HTMLElement[] = [];
   private graphs = new Map<number, GraphPainter>();
-  constructor(private root: HTMLElement) {}
+  private root: HTMLElement;
+  private actions: SceneActions;
+  constructor(root: HTMLElement, actions: SceneActions) {
+    this.root = root;
+    this.actions = actions;
+  }
   paint(frame: ContestFrame, previous?: ContestFrame) {
     while (this.hosts.length > frame.panels.length) {
       this.graphs.delete(this.hosts.length - 1);
@@ -190,7 +291,7 @@ export class ContestScene {
       if (panel.kind === 'graph' || panel.kind === 'tree') {
         let graph = this.graphs.get(i);
         if (!graph) {
-          graph = new GraphPainter(body, panel.kind === 'tree', i);
+          graph = new GraphPainter(body, panel.kind === 'tree', i, this.actions);
           this.graphs.set(i, graph);
         }
         graph.paint(panel);
@@ -221,12 +322,20 @@ export class ContestScene {
     const signature = `${panel.rows.length}:${panel.columns.length}`;
     if (body.dataset.matrixSize !== signature) {
       body.dataset.matrixSize = signature;
-      body.innerHTML = `<div class="matrix-scroll"><div class="matrix-core" style="min-width:${(panel.columns.length + 1) * 44}px"><table class="scene-matrix"><thead><tr><th>i / c</th>${panel.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${panel.rows.map((name, r) => `<tr><th>${esc(name)}</th>${panel.columns.map((_, c) => `<td data-cell="${r},${c}"></td>`).join('')}</tr>`).join('')}</tbody></table><svg class="matrix-arrows" aria-hidden="true"></svg></div></div>`;
+      body.innerHTML = `<div class="matrix-scroll"><div class="matrix-core" style="min-width:calc(${panel.columns.length + 1} * clamp(33px,8.5vw,44px))"><table class="scene-matrix"><thead><tr><th>i / c</th>${panel.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${panel.rows.map((name, r) => `<tr><th>${esc(name)}</th>${panel.columns.map((_, c) => `<td data-cell="${r},${c}"></td>`).join('')}</tr>`).join('')}</tbody></table><svg class="matrix-arrows" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>`;
     }
     panel.values.forEach((row, r) =>
       row.forEach((value, c) => {
         const cell = body.querySelector<HTMLElement>(`[data-cell="${r},${c}"]`)!;
-        cell.textContent = value === null ? '·' : String(value);
+        const text = value === null ? '·' : String(value);
+        if (this.actions.seekCell && r > 0) {
+          const target = cell.querySelector('button') ?? document.createElement('button');
+          target.type = 'button';
+          target.textContent = text;
+          target.setAttribute('aria-label', `回看第 ${r} 行、容量 ${c} 的转移，当前值 ${value ?? '未知'}`);
+          target.onclick = () => this.actions.seekCell?.(`${r},${c}`);
+          if (!target.parentElement) cell.append(target);
+        } else cell.textContent = text;
         cell.classList.toggle('active', panel.active?.[0] === r && panel.active?.[1] === c);
         cell.classList.toggle('source', !!panel.sources?.some((p) => p[0] === r && p[1] === c));
         cell.classList.toggle('chosen', !!panel.chosen?.some((p) => p[0] === r && p[1] === c));
@@ -246,6 +355,11 @@ export class ContestScene {
         .getBoundingClientRect();
       const x = target.left - base.left + target.width / 2,
         y = target.top - base.top + target.height / 2;
+      const viewport = core.parentElement!;
+      const left = target.left - base.left;
+      if (left < viewport.scrollLeft || left + target.width > viewport.scrollLeft + viewport.clientWidth) {
+        viewport.scrollLeft = Math.max(0, left + target.width - viewport.clientWidth + 6);
+      }
       svg.innerHTML = panel.sources
         .map((source) => {
           const cell = body
@@ -253,7 +367,11 @@ export class ContestScene {
             .getBoundingClientRect();
           const sx = cell.left - base.left + cell.width / 2,
             sy = cell.top - base.top + cell.height / 2;
-          return `<path d="M ${sx} ${sy} Q ${sx} ${y} ${x} ${y}"/>`;
+          const edge = (sy + y) / 2;
+          const dx = Math.abs(x - sx) < 1 ? 0 : -Math.sign(x - sx) * Math.min(16, target.width * 0.24);
+          const tx = x + dx;
+          // 让连线沿行间的空隙走，数字和触摸区域都保持清晰。
+          return `<path class="${dx === 0 ? 'inherit' : 'take'}" d="M ${sx} ${sy + 11} C ${sx} ${edge + 5}, ${tx} ${edge - 5}, ${tx} ${y - 11}"/>`;
         })
         .join('');
     } else svg.innerHTML = '';

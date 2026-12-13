@@ -1,42 +1,19 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [clockArgument, outputArgument] = process.argv.slice(2);
-if (!clockArgument || !outputArgument) {
-  throw new Error('用法：pnpm package:pages <天文钟源码目录> <新的输出目录>');
-}
-
+// 旧的 Windows 打包脚本与已有流水线在输出目录之前传入了天文钟目录。
+const args = process.argv.slice(2);
+if (args.length !== 1 && args.length !== 2) throw new Error('用法：pnpm package:pages <新的输出目录>');
 const project = fileURLToPath(new URL('../', import.meta.url));
-const clock = resolve(clockArgument);
-const output = resolve(outputArgument);
+const output = resolve(args.at(-1));
 if (existsSync(output)) throw new Error(`输出目录已存在：${output}`);
-
-const clockFiles = [
-  'clock.css',
-  'clock.js',
-  'clock-atmosphere.js',
-  'clock-gears.js',
-  'assets/clock-face.webp',
-];
-for (const file of clockFiles) {
-  if (!statSync(join(clock, file)).isFile()) throw new Error(`需要天文钟文件：${file}`);
-}
-
-const home = readFileSync(join(clock, 'index.html'), 'utf8');
-const entries = home.match(/\bdata-stop="/g) ?? [];
-const devLinks = /href="http:\/\/127\.0\.0\.1:5180\/(#\/[^"]+)"/g;
-const links = [...home.matchAll(devLinks)];
-if (!entries.length || links.length !== entries.length) {
-  throw new Error('天文钟的课程入口与开发地址不匹配。');
-}
-const pagesHome = home.replace(devLinks, 'href="./study/$1"');
 
 const env = {
   ...process.env,
   VITE_ASTRA_URL: 'https://falling-feather.github.io/Astra/',
-  VITE_CODE_SPACE_HOME_URL: '../',
+  VITE_CODE_SPACE_HOME_URL: '#/',
 };
 
 function runTool(file, args) {
@@ -72,13 +49,16 @@ if (!env.VITE_ASTRA_COMPILE_URL) {
 }
 mkdirSync(output);
 runTool('vite/bin/vite.js', ['build', '--outDir', join(output, 'study')]);
-mkdirSync(join(output, 'assets'));
-for (const file of clockFiles) copyFileSync(join(clock, file), join(output, file));
-writeFileSync(join(output, 'index.html'), pagesHome, 'utf8');
+// 旧书签和分享链接仍位于 study/，站点根地址也进入同一个应用。
+writeFileSync(
+  join(output, 'index.html'),
+  `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>星序 · 代码空间</title><script>location.replace('./study/' + location.search + (location.hash || '#/'))</script><a href="./study/">进入代码空间</a></html>`,
+  'utf8'
+);
 writeFileSync(join(output, '.nojekyll'), '');
 writeFileSync(
   join(output, 'README.md'),
-  '# 星序 Astra · 代码空间\n\n此仓库提供代码空间的静态站点。天文钟是首页，学习页面位于 `study/`。第三方运行环境许可见 `study/runtime/licenses/`，前端依赖许可见 `study/THIRD-PARTY-NOTICES.md`。\n',
+  '# 星序 Astra · 代码空间\n\n此仓库提供代码空间的静态站点。星盘和学习页面统一位于 `study/`。第三方运行环境许可见 `study/runtime/licenses/`，前端依赖许可见 `study/THIRD-PARTY-NOTICES.md`。\n',
   'utf8'
 );
 console.log(`GitHub Pages 制品：${output}`);

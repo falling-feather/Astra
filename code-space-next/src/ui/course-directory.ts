@@ -8,26 +8,19 @@ import {
 import { lessonUrl, readProgress } from '../model/navigation.ts';
 import { esc, icon } from './icons.ts';
 
-export function mountCourseDirectory(
-  root: HTMLElement,
-  language: CourseLanguage,
-  selected: LessonId,
-  mode: 'page' | 'drawer'
-) {
+export function mountCourseDirectory(root: HTMLElement, language: CourseLanguage, selected: LessonId) {
   const course = getCourse(language);
   const activeChapter = getChapter(language, selected)?.id;
   const progress = readProgress();
-  const lastLesson = progress.last?.language === language ? progress.last.lesson : undefined;
-  const compact = mode === 'drawer';
   root.innerHTML = `<label class="course-directory-filter">${icon('search')}<input type="search" aria-label="搜索课程目录" placeholder="搜索课程名或知识点"></label><p class="course-directory-count" role="status" hidden></p><nav class="course-directory-chapters" aria-label="课程章节">${course.chapters
     .map((chapter, index) => {
       const active = chapter.id === activeChapter;
-      return `<details class="course-directory-chapter" ${active ? 'open' : ''}><summary><span class="directory-chapter-number">${String(index + 1).padStart(2, '0')}</span><span class="directory-chapter-name"><strong>${esc(chapter.title)}</strong>${compact ? '' : `<small>${esc(chapter.description)}</small>`}</span><span class="directory-chapter-count">${chapter.lessons.length} 课</span>${icon('down')}</summary><div class="course-directory-lessons">${chapter.lessons
+      return `<details class="course-directory-chapter" ${active ? 'open' : ''}><summary><span class="directory-chapter-number">${String(index + 1).padStart(2, '0')}</span><span class="directory-chapter-name"><strong>${esc(chapter.title)}</strong></span><span class="directory-chapter-count">${chapter.lessons.length} 课</span>${icon('down')}</summary><div class="course-directory-lessons">${chapter.lessons
         .map((id) => {
           const lesson = getLesson(language, id)!;
           const current = id === selected;
           const checked = progress.completed.includes(`${language}:${id}`);
-          return `<a class="course-directory-lesson${current ? ' is-current' : ''}" data-course-lesson="${esc(id)}" href="${lessonUrl(language, id)}" ${compact && current ? 'aria-current="page"' : ''}><span class="directory-lesson-label"><strong>${esc(lesson.short)}</strong>${compact ? '' : `<small>${esc(lesson.summary)}</small>`}</span><span class="directory-lesson-meta">${compact && current ? '<small class="current-label">当前课</small>' : !compact && id === lastLesson ? '<small class="current-label">上次学习</small>' : ''}${checked ? `<small class="directory-understood">${icon('check')}已标记理解</small>` : ''}${!compact ? `<small>${lesson.minutes} 分钟</small>` : ''}</span>${icon('arrow')}</a>`;
+          return `<a class="course-directory-lesson${current ? ' is-current' : ''}" data-course-lesson="${esc(id)}" href="${lessonUrl(language, id)}" ${current ? 'aria-current="page"' : ''}><span class="directory-lesson-label"><strong>${esc(lesson.short)}</strong></span><span class="directory-lesson-meta">${current ? '<small class="current-label">当前课</small>' : ''}${checked ? `<small class="directory-understood">${icon('check')}已标记理解</small>` : ''}</span>${icon('arrow')}</a>`;
         })
         .join('')}</div></details>`;
     })

@@ -5,6 +5,7 @@ import { esc, icon } from './icons.ts';
 import { mountExecution } from './execution.ts';
 import { CodeEditor } from './editor.ts';
 import { toast } from '../state.ts';
+import { courseProgram, traceURL } from '../../starlight/program.ts';
 
 export function mountExercise(
   root: HTMLElement,
@@ -13,7 +14,7 @@ export function mountExercise(
   onRecorded?: () => void
 ) {
   const exercise = lesson.exercise!;
-  root.innerHTML = `<div class="study-panel-heading"><span class="eyebrow gold">BUILD · RUN · VERIFY</span><h2>${esc(exercise.title)}</h2><p>${esc(exercise.task)}</p><div class="exercise-constraints">${icon('info')}${esc(exercise.constraints)}</div></div><div class="exercise-hints">${exercise.hints.map((hint, i) => `<details><summary>提示 ${i + 1}</summary><p>${esc(hint)}</p></details>`).join('')}</div><div class="exercise-workspace"></div><div class="exercise-verification"><div><h3>用多组数据检验你的程序</h3><p>使用上方编辑器当前源码实际执行。统一 CRLF 和一个末尾换行，保留内部空格及行序差异。</p></div><div class="exercise-check-actions"><button class="button gold-button" data-check-exercise>${icon('check')}运行全部自测 <span>${exercise.cases.length} 组</span></button><button class="button quiet" data-stop-check hidden>${icon('stop')}停止检查</button></div><p class="exercise-status" role="status">自测检查指定用例，不代替完整正确性分析，也不检查是否使用题目建议的语法。</p><ol class="exercise-cases">${exercise.cases
+  root.innerHTML = `<div class="study-panel-heading"><span class="eyebrow gold">BUILD · RUN · VERIFY</span><h2>${esc(exercise.title)}</h2><p>${esc(exercise.task)}</p><div class="exercise-constraints">${icon('info')}${esc(exercise.constraints)}</div></div><div class="exercise-hints">${exercise.hints.map((hint, i) => `<details><summary>提示 ${i + 1}</summary><p>${esc(hint)}</p></details>`).join('')}</div><div class="row spread practice-tools"><label>追踪用例 <select class="case-select" aria-label="追踪用例"><option value="-1" disabled>自定义输入</option>${exercise.cases.map((test, i) => `<option value="${i}">${i + 1} · ${esc(test.name)}</option>`).join('')}</select></label><a class="line-link" data-run-trace href="${traceURL(language, lesson, 'exercise')}">追踪我的练习 ${icon('arrow')}</a></div><div class="exercise-workspace"></div><div class="exercise-verification"><div><h3>用多组数据检验你的程序</h3><p>使用上方编辑器当前源码实际执行。统一 CRLF 和一个末尾换行，保留内部空格及行序差异。</p></div><div class="exercise-check-actions"><button class="button gold-button" data-check-exercise>${icon('check')}运行全部自测 <span>${exercise.cases.length} 组</span></button><button class="button quiet" data-stop-check hidden>${icon('stop')}停止检查</button></div><p class="exercise-status" role="status">自测检查指定用例，不代替完整正确性分析，也不检查是否使用题目建议的语法。</p><ol class="exercise-cases">${exercise.cases
     .map(
       (test, i) =>
         `<li data-case="${i}"><div class="case-heading"><b>${String(i + 1).padStart(2, '0')} · ${esc(test.name)}</b><span class="case-state">尚未检查</span><button class="text-action" data-replay-case="${i}">回放这一组 ${icon('play')}</button></div><details><summary>查看输入与预期</summary><div class="case-io"><div><small>标准输入</small><pre>${esc(test.input || '（空输入）')}</pre></div><div><small>预期输出</small><pre>${esc(test.output || '（无输出）')}</pre></div></div>${
@@ -27,21 +28,31 @@ export function mountExercise(
     .join(
       ''
     )}</ol></div><details class="reference-solution"><summary>${icon('book')}查看参考解与分析</summary><p>${esc(exercise.explanation)}</p><div class="reference-editor"></div><p class="progress-caption">参考解提供一种实现，请理解规则后再独立完成；自测结果不作为考试成绩。</p></details>`;
+  const selector = root.querySelector<HTMLSelectElement>('.case-select')!;
+  function syncCase() {
+    selector.value = String(
+      exercise.cases.findIndex(
+        (c) =>
+          c.input === execution.draft.input &&
+          JSON.stringify(c.files ?? {}) === JSON.stringify(execution.draft.files ?? {})
+      )
+    );
+  }
   const execution = mountExecution(root.querySelector<HTMLElement>('.exercise-workspace')!, {
-    language,
-    lesson: lesson.id + ':exercise',
-    code: exercise.starter,
-    input: exercise.cases[0].input,
-    files: exercise.cases[0].files,
-    view: lesson.view,
-    compact: false,
+    ...courseProgram(language, lesson, 'exercise'),
     onDraftChange: () => {
+      syncCase();
       if (checkedSource !== undefined && execution.draft.code !== checkedSource && !checking) {
         status.textContent = '源码已修改，下方显示的是上次自测结果。请重新运行全部自测。';
         root.querySelectorAll('[data-case]').forEach((row) => row.classList.add('outdated'));
       }
     },
   });
+  syncCase();
+  selector.onchange = () => {
+    const test = exercise.cases[Number(selector.value)];
+    if (test) execution.setInput(test);
+  };
   const check = root.querySelector<HTMLButtonElement>('[data-check-exercise]')!,
     stop = root.querySelector<HTMLButtonElement>('[data-stop-check]')!,
     status = root.querySelector<HTMLElement>('.exercise-status')!;
@@ -100,7 +111,7 @@ export function mountExercise(
       }
       status.textContent = `正在实际执行第 ${i + 1}/${exercise.cases.length} 组：${test.name}`;
       setCaseState(rows[i], 'running');
-      const result = await execution.run({ input: test.input, files: test.files });
+      const result = await execution.run(test);
       if (disposed || token !== generation) break;
       if (!result) {
         status.textContent = '本次检查已停止，未更新学习记录。';
@@ -161,7 +172,9 @@ export function mountExercise(
       sample = exercise.cases[index];
     if (!sample) return;
     status.textContent = `正在回放“${sample.name}”；这次单组运行不会更新完整自测记录。`;
-    const replayed = await execution.run({ input: sample.input, files: sample.files });
+    execution.setInput(sample);
+    const replayed = await execution.run();
+    syncCase();
     if (disposed) return;
     status.textContent = replayed
       ? `已运行“${sample.name}”。在上方时间轴检查当前源码的状态变化。`

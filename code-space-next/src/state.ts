@@ -1,4 +1,5 @@
 import type { Language, TraceResult } from './types.ts';
+import type { TraceStepMode } from './model/trace-steps.ts';
 export interface Draft {
   code: string;
   input: string;
@@ -6,6 +7,7 @@ export interface Draft {
   result?: TraceResult;
   previousResult?: TraceResult;
   frameIndex?: number;
+  stepMode?: TraceStepMode;
   runCode?: string;
   runInput?: string;
   files?: Record<string, string>;

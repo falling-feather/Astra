@@ -35,15 +35,15 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
     playing = false,
     timer: ReturnType<typeof setTimeout> | undefined;
   let tab = 'principle',
-    predictionOpen = false,
     feedback = '',
     showOrigins = false;
   let editor: CodeEditor | undefined;
   root.innerHTML = `<div class="algorithm-shell page-enter">
-  <section class="algorithm-main"><div class="algorithm-page-heading"><div class="content-navigation-row">${breadcrumb(['算法空间', topic.group])}<div class="content-navigation-actions">${directoryControls('#/algorithms', '返回算法目录', '快速切换算法')}<button class="button quiet small" data-action="study">${icon('book')}学习笔记</button></div></div><span class="eyebrow gold">理解原理 · 观察过程 · 动手验证</span><h1>${topic.title}</h1><p>${topic.overview}</p></div>
+  <section class="algorithm-main"><div class="algorithm-page-heading"><div class="content-navigation-row">${breadcrumb(['算法空间', topic.group])}<div class="content-navigation-actions">${directoryControls('#/algorithms', '返回算法目录', '快速切换算法')}<button class="button quiet small" data-action="study">${icon('book')}学习笔记</button></div></div><div class="topic-headline row spread"><h1>${esc(topic.name)}</h1><span>${esc(topic.title)}</span></div></div>
   <details class="algorithm-parameters"><summary>${icon('array')}编辑输入与案例</summary><form class="algorithm-input-form"><label for="algorithm-data">数据序列</label><textarea id="algorithm-data" rows="2" maxlength="160" spellcheck="false">${values.join(', ')}</textarea>${search ? '<label for="search-target">查找目标</label><input id="search-target" type="number" min="-999" max="999" value="6" required>' : ''}<p>${topic.requiresSorted ? '二分查找使用升序数据。' : '2—20 个整数，可含负数和重复值。'}</p><div class="algorithm-error" role="alert"></div><button class="button quiet" type="submit">${icon('reset')}重新演示</button></form><div class="algorithm-samples"><span>从典型情况开始</span><button data-sample="experiment">${topic.experiment.title}${icon('arrow')}</button><button data-sample="reverse">${topic.requiresSorted ? '较长的有序数组' : '倒序数组'}${icon('arrow')}</button><button data-sample="repeat">含有重复值${icon('arrow')}</button></div></details>
-  <section class="algorithm-stage-pane"><div class="stage-caption"><span class="round-caption"></span><div class="stage-settings"><button class="origin-toggle" data-action="origins" aria-pressed="false">原始位置</button><span class="phase-indicator"></span></div></div><div class="algorithm-stage" role="group" aria-label="算法数据与当前操作"><div class="stage-baseline"></div><div class="bars"></div><div class="stage-arrows"></div><div class="comparison-callout"></div></div><div class="stage-index-caption">${search ? '标亮区间仍可能包含目标，灰色位置已被排除。' : '下标从 0 开始；原始位置可以帮助观察相等元素的先后顺序。'}</div><div class="merge-buffer" hidden></div><div class="next-preview"></div></section>
   <div class="algorithm-dock"><div class="step-buttons"><button class="button small" data-action="previous">${icon('previous')}上一步</button><button class="button small gold-button" data-action="play">${icon('play')}播放</button><button class="button small" data-action="next">下一步${icon('next')}</button></div><div class="seek-area"><div class="seek-description"><span>过程时间轴</span><span class="algo-step-count"></span></div><input type="range" class="algorithm-seek" aria-label="算法步骤" min="0" value="0" max="${frames.length - 1}"></div><select class="algorithm-speed" aria-label="算法播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+  <section class="algorithm-stage-pane"><div class="stage-caption"><span class="round-caption"></span><div class="stage-settings"><button class="origin-toggle" data-action="origins" aria-pressed="false">原始位置</button><span class="phase-indicator"></span></div></div><div class="chart-scroll"><div class="algorithm-stage" role="group" aria-label="算法数据与当前操作"><div class="stage-baseline"></div><div class="bars"></div><div class="stage-arrows"></div><div class="comparison-callout"></div></div></div><div class="stage-index-caption">${search ? '标亮区间仍可能包含目标，灰色位置已被排除。' : '下标从 0 开始；原始位置可以帮助观察相等元素的先后顺序。'}</div><div class="merge-buffer" hidden></div><div class="next-preview"></div></section>
+  <details class="topic-primer"><summary>${esc(topic.name)}的原理</summary><p>${esc(topic.overview)}</p></details>
   <div class="algorithm-study"></div>${algorithmSourceFooter(id)}</section>
   <aside class="algorithm-inspector"><div class="algorithm-inspector-tabs"><button data-algo-tab="principle" class="selected">当前步骤</button><button data-algo-tab="code">关键逻辑</button><button data-algo-tab="exercise">预测</button></div><div class="algorithm-explanation"></div><div class="algorithm-counters"><div><span>比较</span><b class="comparison-count">0</b><small>次</small></div><div><span>${topic.counter.label}</span><b class="secondary-count">0</b><small>${topic.counter.field === 'writes' ? '项' : id === 'linear' ? '个' : '次'}</small></div></div><div class="algorithm-code" hidden></div><div class="prediction-box"></div><div class="algorithm-bottom-note">${icon('info')}先看过程，再解释为什么。<p>定义、性质、完整代码与自测位于下方学习笔记。</p><a href="${topic.source.url}" target="_blank" rel="noopener noreferrer">OI Wiki · ${topic.source.title}${icon('arrow')}</a></div></aside></div>`;
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -53,6 +53,7 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
     timer = undefined;
   }
   function makeBars() {
+    $('.algorithm-stage').style.minWidth = 52 * values.length + 'px';
     $('.bars').innerHTML = values
       .map(
         (v, i) =>
@@ -62,6 +63,10 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
   }
   function paint() {
     const f = frames[index];
+    const showQuestion = tab === 'exercise';
+    const asking = showQuestion && !!f.prediction && !feedback;
+    if (asking) stop();
+    $('.algorithm-inspector').classList.toggle('is-predicting', showQuestion);
     const negative = values.some((n) => n < 0),
       baseline = negative ? 166 : 260,
       max = Math.max(...values.map(Math.abs), 1),
@@ -119,12 +124,14 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
       : f.phase === 'end'
         ? '本次演示结束'
         : '';
-    callout.hidden = !callout.textContent;
+    callout.hidden = asking || !callout.textContent;
     const changed = f.next?.some((v, i) => v !== f.values[i]);
-    $('.next-preview').innerHTML = changed
-      ? `<div><span class="eyebrow violet">下一步预览</span><span>移动后将变成</span></div><div class="preview-array">${f.next!.map((v, i) => `<span class="${v !== f.values[i] ? 'changed' : ''}">${v}</span>`).join('')}</div>`
-      : `<div class="stage-explanation"><span class="pulse-dot"></span>${esc(f.explanation)}</div>`;
-    if (changed && f.active.length === 2) {
+    $('.next-preview').innerHTML = asking
+      ? `<div class="stage-explanation">${esc(f.prediction!.question)}</div>`
+      : changed
+        ? `<div><span class="eyebrow violet">下一步预览</span><span>移动后将变成</span></div><div class="preview-array">${f.next!.map((v, i) => `<span class="${v !== f.values[i] ? 'changed' : ''}">${v}</span>`).join('')}</div>`
+        : `<div class="stage-explanation"><span class="pulse-dot"></span>${esc(f.explanation)}</div>`;
+    if (!asking && changed && f.active.length === 2) {
       const [a, b] = f.active,
         x1 = ((a + 0.5) * 1000) / values.length,
         x2 = ((b + 0.5) * 1000) / values.length;
@@ -146,8 +153,9 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
     const play = $<HTMLButtonElement>('[data-action="play"]');
     play.innerHTML = playing ? `${icon('pause')}暂停` : `${icon('play')}播放`;
     play.setAttribute('aria-pressed', String(playing));
+    play.disabled = asking;
     $('.algorithm-explanation').innerHTML =
-      `<span class="eyebrow gold">${topic.name} · ${phaseNames[f.phase]}</span><h2>${esc(f.title)}</h2><p>${esc(f.explanation)}</p><div class="algorithm-phases">${topic.steps.map((step, i) => `${i ? icon('arrow') : ''}<span>${step}</span>`).join('')}</div>`;
+      `<span class="eyebrow gold">${topic.name} · ${phaseNames[f.phase]}</span><h2>${asking ? '先想一步' : esc(f.title)}</h2><p>${asking ? '先判断这一步如何处理，再看变化。' : esc(f.explanation)}</p><div class="algorithm-phases">${topic.steps.map((step, i) => `${i ? icon('arrow') : ''}<span>${step}</span>`).join('')}</div>`;
     $('.algorithm-code').hidden = tab !== 'code';
     if (tab === 'code' && !editor) {
       $('.algorithm-code').innerHTML =
@@ -157,7 +165,6 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
         label: '算法关键逻辑伪代码',
       });
     }
-    const showQuestion = predictionOpen || tab === 'exercise';
     $('.prediction-box').innerHTML = showQuestion
       ? `<div class="question-label">${icon('spark')}预测下一步</div><p>${f.prediction ? f.prediction.question : index === frames.length - 1 ? '演示已结束，可以回退到比较步骤重新预测。' : '走到一个比较步骤，看看下一步应怎样处理。'}</p>${f.prediction ? `<div class="prediction-options">${f.prediction.choices.map((c) => `<button class="button small quiet" data-predict="${c.id}">${c.label}</button>`).join('')}</div>` : ''}${feedback ? `<div class="prediction-response" role="status">${esc(feedback)}</div>` : ''}<button class="text-action" data-action="next" ${index === frames.length - 1 ? 'disabled' : ''}>验证下一步${icon('arrow')}</button>`
       : `<button class="button quiet predict-toggle" data-action="predict" ${index === frames.length - 1 ? 'disabled' : ''}>${icon('spark')}预测下一步</button>`;
@@ -203,7 +210,7 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
     $<HTMLTextAreaElement>('#algorithm-data').value = example.values.join(', ');
     if (search) $<HTMLInputElement>('#search-target').value = String(example.target ?? target);
     restart(example.values, example.target ?? target);
-    $('.algorithm-stage-pane').scrollIntoView({
+    $('.algorithm-dock').scrollIntoView({
       block: 'start',
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
@@ -232,11 +239,21 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
       }
       return;
     }
-    if (el.dataset.algoTab) {
-      tab = el.dataset.algoTab;
+    if (el.dataset.algoTab || el.dataset.action === 'predict') {
+      tab = el.dataset.algoTab ?? 'exercise';
+      if (tab === 'exercise') {
+        stop();
+        if (!frames[index].prediction) {
+          const next = frames.findIndex((frame, i) => i > index && frame.prediction);
+          if (next !== -1) {
+            index = next;
+            feedback = '';
+          }
+        }
+      }
       root.querySelectorAll<HTMLElement>('[data-algo-tab]').forEach((button) => {
-        button.classList.toggle('selected', button === el);
-        button.setAttribute('aria-pressed', String(button === el));
+        button.classList.toggle('selected', button.dataset.algoTab === tab);
+        button.setAttribute('aria-pressed', String(button.dataset.algoTab === tab));
       });
       paint();
       return;
@@ -289,10 +306,6 @@ export function mountAlgorithms(root: HTMLElement, id: AlgorithmId) {
           playing = true;
           schedule();
         }
-        paint();
-        break;
-      case 'predict':
-        predictionOpen = !predictionOpen;
         paint();
         break;
       case 'origins':

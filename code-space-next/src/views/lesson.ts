@@ -8,7 +8,7 @@ import {
   type LessonId,
   type CourseLanguage,
 } from '../content/curriculum.ts';
-import { breadcrumb } from './shared.ts';
+
 import { directoryToggle, mountDirectoryDrawer } from '../ui/directory-drawer.ts';
 import { mountCourseDirectory } from '../ui/course-directory.ts';
 import { icon, esc } from '../ui/icons.ts';
@@ -16,10 +16,25 @@ import { mountExecution } from '../ui/execution.ts';
 import { mountQuiz } from '../ui/quiz.ts';
 import { mountExercise } from '../ui/exercise.ts';
 import { CodeEditor } from '../ui/editor.ts';
-import { readProgress, saveProgress, lessonUrl, directoryUrl } from '../model/navigation.ts';
+import {
+  readProgress,
+  saveProgress,
+  lessonUrl,
+  directoryUrl,
+  type TraceOrigin,
+} from '../model/navigation.ts';
 import { toast } from '../state.ts';
 
-export function mountLesson(root: HTMLElement, language: CourseLanguage, id: LessonId) {
+import { controls, courseProgram, traceURL } from '../../starlight/program.ts';
+import { diagram, flight } from '../../starlight/figure.ts';
+import { pad } from '../../starlight/common.ts';
+import { lessonText } from '../ui/lesson-text.ts';
+export function mountLesson(
+  root: HTMLElement,
+  language: CourseLanguage,
+  id: LessonId,
+  returning?: TraceOrigin
+) {
   const lesson = getLesson(language, id)!,
     chapter = getChapter(language, id)!;
   const progress = readProgress(),
@@ -27,140 +42,178 @@ export function mountLesson(root: HTMLElement, language: CourseLanguage, id: Les
   progress.last = { language, lesson: id };
   saveProgress(progress);
   const ordered = orderedLessons(language),
-    index = ordered.findIndex((l) => l.id === id),
+    index = ordered.indexOf(lesson),
     previous = ordered[index - 1],
-    next = ordered[index + 1];
-  const related = relatedLessons(language, id);
-  const tabs = [
-    ['understand', '理解概念'],
-    ['observe', '运行与观察'],
-    ['quiz', '理解检查'],
-    ['exercise', lesson.exercise ? '编程练习' : '迁移任务'],
-  ];
-  root.innerHTML = `<div class="lesson-shell college-lesson page-enter"><section class="lesson-page"><div class="lesson-heading"><div class="content-navigation-row">${breadcrumb([languageNames[language], chapter.title])}<a class="button quiet small" href="${directoryUrl(language, id)}">${icon('back')}返回课程目录</a></div><div class="lesson-title-row"><div><span class="eyebrow ${language}">第 ${index + 1} / ${ordered.length} 课 · 建议 ${lesson.minutes} 分钟</span><h1>${esc(lesson.title)}</h1><p>${esc(lesson.summary)}</p></div>${related.length ? `<button class="button quiet compare-open" data-lesson-action="comparison" aria-expanded="false">${icon('compare')}语言对照</button>` : ''}</div><div class="lesson-progress-badges"></div><div class="lesson-prerequisites">${icon('layers')}建议先学：${lesson.prerequisites.length ? lesson.prerequisites.map((p) => `<a href="${lessonUrl(language, p)}">${esc(getLesson(language, p)!.short)}</a>`).join('<span> / </span>') : '无需编程基础'}</div></div><div class="lesson-studybar"><div class="lesson-tabs college-tabs" role="tablist" aria-label="本课学习阶段">${tabs.map(([tab, title], i) => `<button role="tab" id="tab-${tab}" aria-controls="panel-${tab}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" class="${i === 0 ? 'selected' : ''}" data-lesson-tab="${tab}"><small>${String(i + 1).padStart(2, '0')}</small><span>${title}</span></button>`).join('')}</div><div class="lesson-study-tools">${directoryToggle('快速跳课')}<a class="button quiet small" href="${lessonUrl(language, id, 'trace')}">完整追踪工作台${icon('expand')}</a></div></div><section class="lesson-panel lesson-reading" id="panel-understand" role="tabpanel" aria-labelledby="tab-understand"><div class="reading-grid"><article class="lesson-article"><div class="lesson-objectives"><span class="eyebrow gold">这一课，建立哪些理解</span><ul>${lesson.objectives.map((o) => `<li>${icon('check')}${esc(o)}</li>`).join('')}</ul></div>${lesson.sections.map((section, i) => `<section class="lesson-section"><span class="section-index">${String(i + 1).padStart(2, '0')}</span><div><h2>${esc(section.title)}</h2><p>${esc(section.body)}</p></div></section>`).join('')}<details class="lesson-code-preview"><summary>${icon('code')}展开本课可运行示例</summary><div class="preview-editor"></div></details><div class="lesson-pitfalls"><h3>${icon('info')}容易混淆的地方</h3><ul>${lesson.pitfalls.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div><div class="reading-next"><div><b>现在，亲眼观察它怎样发生。</b><p>沿真实执行逐步回放，解释每一次状态变化。</p></div><button class="button gold-button" data-goto="observe">运行本课示例${icon('arrow')}</button></div></article><aside class="reading-guide"><span class="eyebrow">学习节奏</span><ol><li><b>读懂模型</b><span>分清名称、类型、状态与约束</span></li><li><b>运行与观察</b><span>跟随当前语句，解释真实变化</span></li><li><b>检查理解</b><span>回答概念题，阅读逐题解释</span></li><li><b>${lesson.exercise ? '独立完成练习' : '迁移到新情形'}</b><span>${lesson.exercise ? '用多组输入检验自己的程序' : '改变条件，验证你的推断'}</span></li></ol><div class="reading-observe"><h3>带着问题去观察</h3>${lesson.observe.map((task, i) => `<p><span>${i + 1}</span>${esc(task)}</p>`).join('')}</div><div class="lesson-references"><h3>继续阅读 · 官方资料</h3>${lesson.references.map((ref) => `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.title)}${icon('arrow')}</a>`).join('')}<small>本页为独立编写的教学讲解，链接用于核对语言规则与继续学习。</small></div></aside></div></section><section class="lesson-panel" id="panel-observe" role="tabpanel" aria-labelledby="tab-observe" hidden><div class="observation-brief"><div><span class="eyebrow gold">OBSERVE THE ACTUAL STATE</span><h2>先预测，再用执行验证。</h2><ol>${lesson.observe.map((o) => `<li>${esc(o)}</li>`).join('')}</ol></div><label>你的输出或状态预测<textarea class="prediction-input" rows="2" placeholder="先用自己的话描述预期，再运行核对" maxlength="600"></textarea></label></div><div class="lesson-workspace"></div><div class="lesson-experiment"><span>${icon('info')}改变一个条件，再观察</span><p>${esc(lesson.experiment)}</p><button class="text-action" data-goto="quiz">检查我的理解${icon('arrow')}</button></div><details class="expected-output"><summary>核对未修改示例的预期输出</summary><pre>${esc(lesson.expectedOutput || '（无标准输出）')}</pre><p>预期仅对应本课初始源码、输入和虚拟文件。修改后请重新推导。</p></details></section><section class="lesson-panel" id="panel-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden></section><section class="lesson-panel" id="panel-exercise" role="tabpanel" aria-labelledby="tab-exercise" hidden>${lesson.exercise ? '' : `<div class="study-panel-heading"><span class="eyebrow gold">TRANSFER YOUR UNDERSTANDING</span><h2>把同一个模型，用在新的条件里。</h2><p>${esc(lesson.experiment)}</p></div><div class="transfer-task"><h3>完成这次小实验</h3><ol><li>在“运行与观察”中修改示例，只改变一个因素。</li><li>运行前写下预测，指出哪些状态应改变、哪些应保持。</li><li>用时间轴核对首次变化，解释结果与原预测的差异。</li></ol><button class="button gold-button" data-goto="observe">回到示例开始实验${icon('arrow')}</button><p>本课不设独立自动检查题。${next ? `后续可继续 <a href="${lessonUrl(language, next.id)}">${esc(next.short)}</a>。` : ''}</p></div>`}</section><div class="lesson-footer"><button class="button quiet mark-understood" data-lesson-action="mark" aria-pressed="${progress.completed.includes(key)}">${icon('check')}${progress.completed.includes(key) ? '已标记理解' : '我已理解这一课'}</button><span>个人自评，与检查结果分别保存。</span><nav aria-label="相邻课程">${previous ? `<a class="button quiet" href="${lessonUrl(language, previous.id)}">${icon('back')}上一课</a>` : ''}${next ? `<a class="button quiet" href="${lessonUrl(language, next.id)}">下一课 · ${esc(next.short)}${icon('arrow')}</a>` : '<a class="button quiet" href="#/algorithms">继续探索算法 →</a>'}</nav></div></section><aside class="comparison-drawer" hidden aria-label="相近主题的语言对照"></aside></div>`;
-  const disposeDirectory = mountDirectoryDrawer(root, `${languageNames[language]} 快速跳课`, (panel) =>
-    mountCourseDirectory(panel, language, id, 'drawer')
-  );
-  const shell = root.querySelector<HTMLElement>('.lesson-shell')!,
-    drawer = root.querySelector<HTMLElement>('.comparison-drawer')!;
-  let currentTab = 'understand',
-    drawerOpen = false,
-    example: ReturnType<typeof mountExecution> | undefined,
-    disposeQuiz: (() => void) | undefined,
-    disposeExercise: (() => void) | undefined,
-    preview: CodeEditor | undefined,
-    comparison: CodeEditor | undefined;
-  const prediction = root.querySelector<HTMLTextAreaElement>('.prediction-input')!;
+    next = ordered[index + 1],
+    related = relatedLessons(language, id);
+  const special = language === 'c' && id === 'functions';
   const supplements = getPublishedTeachingLesson(language, id)?.examples || [];
-  let supplement: ReturnType<typeof mountExecution> | undefined;
-  if (supplements.length) {
-    root
-      .querySelector('.reading-next')!
-      .insertAdjacentHTML(
-        'beforebegin',
-        `<section class="supplemental-examples"><h3>助教补充例子</h3>${supplements.map((item, index) => `<details class="supplemental-example"><summary>${esc(item.title)}</summary><div class="supplemental-example-content"><p>${esc(item.description)}</p><pre><code>${esc(item.code)}</code></pre><button class="button quiet small" data-teaching-example="${index}">${icon('play')}运行并追踪</button></div></details>`).join('')}</section>`
-      );
-    root
-      .querySelector('.lesson-workspace')!
-      .insertAdjacentHTML(
-        'afterend',
-        '<section class="supplemental-active" hidden><div class="supplemental-active-heading"><div><span class="eyebrow gold">助教补充例子</span><h2></h2><p></p></div><button class="button quiet small" data-close-teaching-example>返回本课原示例</button></div><div class="supplemental-workspace"></div><details class="expected-output"><summary>查看例子的预期输出</summary><pre></pre></details></section>'
-      );
+  const sampleURL = traceURL(language, lesson);
+  const segments = lesson.sections.map((section, i) => ({ id: 'reading-' + i, title: section.title }));
+  const outline = [
+    ...segments.slice(0, 1),
+    { id: 'panel-observe', title: '运行与观察' },
+    ...segments.slice(1),
+    { id: 'panel-quiz', title: '理解检查' },
+    { id: 'panel-exercise', title: lesson.exercise ? '编程练习' : '动手试试' },
+  ];
+  const section = (i: number) => `<section class="reading" id="reading-${i}">
+    <h2><span>${pad(i + 1)}</span>${esc(lesson.sections[i].title)}</h2>${lessonText(lesson.sections[i].body)}</section>`;
+  root.innerHTML = `<div class="page chapter-page">
+  <div class="row spread lesson-head"><a class="plain" href="${directoryUrl(language, id)}">${icon('back')} 返回${languageNames[language]}目录</a>
+  <div class="row lesson-tools">${related.length ? '<button class="plain" data-lesson-action="comparison">语言对照</button>' : ''}${directoryToggle('快速跳课')}<span class="subtle">${pad(index + 1)} / ${ordered.length}　·　${lesson.minutes} 分钟</span></div></div>
+  <div class="reader-grid">
+  <nav class="outline-index" aria-label="本课目录"><div class="mini">本课目录</div>
+    ${outline.map((entry) => `<button data-part="${entry.id}">${esc(entry.title)}</button>`).join('')}
+    <a class="line-link" id="side-trace" href="${sampleURL}">${icon('play')} 打开程序追踪</a>
+    <div class="lesson-progress-badges"></div>
+  </nav>
+  <article class="reader"><div class="overline">LESSON　${pad(index + 1)}　✦　${esc(chapter.title)}</div>
+  <h1>${esc(lesson.title)}</h1>
+  <p class="lead">${esc(lesson.summary)}</p>
+  <details class="reading-prep"><summary>学习目标与预备知识</summary>
+  <ul>${lesson.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
+  <p>建议先学　${lesson.prerequisites.map((p) => `<a class="line-link" href="${lessonUrl(language, p)}">${esc(getLesson(language, p)!.short)}</a>`).join('　') || '无需编程基础'}</p></details>
+  ${special ? diagram() : ''}
+  ${section(0)}
+  <section id="panel-observe">
+    <div class="row spread lesson-run-heading"><h3>运行与观察</h3><a data-run-trace class="line-link sample-link" href="${sampleURL}">逐步运行 ${icon('arrow')}</a></div>
+    <div class="lesson-workspace"></div>
+    <section class="supplemental-active" hidden><div class="row spread"><h2></h2>
+    <button class="plain" data-close-teaching-example>返回本课原示例</button></div><p></p><div class="supplemental-workspace"></div>
+    <details class="expected-output"><summary>查看例子的预期输出</summary><pre></pre></details></section>
+    <blockquote>${lesson.observe.map((t) => `<p>${esc(t)}</p>`).join('')}
+    <label>先写下你的预测<textarea class="prediction-input" rows="2" placeholder="运行后，可以回来看自己的判断" maxlength="600"></textarea></label></blockquote>
+    <details class="expected-output original-output"><summary>核对原课例的预期输出</summary><pre>${esc(lesson.expectedOutput || '（没有标准输出）')}</pre><p>这里只对应原始代码、输入和虚拟文件。</p></details>
+  </section>
+  ${segments
+    .slice(1)
+    .map((_, i) => section(i + 1))
+    .join('')}
+  ${
+    supplements.length
+      ? `<section class="supplemental-examples"><h3>助教补充例子</h3>${supplements
+          .map(
+            (item, i) => `<details class="supplemental-example"><summary>${esc(item.title)}</summary>
+    <div class="supplemental-example-content"><p>${esc(item.description)}</p><pre><code>${esc(item.code)}</code></pre><button class="button quiet small" data-teaching-example="${i}">${icon('play')} 打开并追踪</button></div></details>`
+          )
+          .join('')}</section>`
+      : ''
   }
+  <div class="field-notes"><h3>容易混淆的地方</h3><ul>${lesson.pitfalls.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+  ${lesson.exercise ? `<h3>换个条件，试一试</h3><p>${esc(lesson.experiment)}</p>` : ''}
+  <div class="row">${lesson.references.map((ref) => `<a class="line-link" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.title)} ${icon('arrow')}</a>`).join('')}</div></div>
+  <section class="reader-stage" id="panel-quiz"></section>
+  <section class="reader-stage" id="panel-exercise">${lesson.exercise ? '' : `<h2>动手试试</h2><p>${esc(lesson.experiment)}</p><button class="line-link" data-part="panel-observe">回到示例修改代码 ${icon('arrow')}</button>`}</section>
+  <footer class="lesson-footer"><button class="button quiet mark-understood" data-lesson-action="mark"></button><nav aria-label="相邻课程">
+    ${previous ? `<a class="plain" href="${lessonUrl(language, previous.id)}">${icon('back')} 上一课</a>` : ''}
+    ${next ? `<a class="line-link" href="${lessonUrl(language, next.id)}">下一课 · ${esc(next.short)} ${icon('arrow')}</a>` : '<a class="line-link" href="#/algorithms">探索算法 →</a>'}
+  </nav></footer></article></div>
+  <dialog class="comparison-drawer" aria-label="相近主题的语言对照"></dialog></div>`;
+  const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
+  const disposeDirectory = mountDirectoryDrawer(root, languageNames[language] + ' 快速跳课', (panel) =>
+    mountCourseDirectory(panel, language, id)
+  );
+  const drawer = $<HTMLDialogElement>('.comparison-drawer');
+  let example: ReturnType<typeof mountExecution>, supplement: ReturnType<typeof mountExecution> | undefined;
+  let comparison: CodeEditor | undefined;
+  const prediction = $<HTMLTextAreaElement>('.prediction-input');
+  const mark = $<HTMLButtonElement>('.mark-understood');
   function paintSummary() {
     const p = readProgress(),
       checks = p.checks[key],
       marked = p.completed.includes(key);
-    root.querySelector('.lesson-progress-badges')!.innerHTML =
-      `<span>${icon('book')}${marked ? '个人自评：已理解' : '个人自评：未标记'}</span><span class="${checks?.quiz?.correct === lesson.quiz.length ? 'checked' : ''}">${icon('check')}理解检查 ${checks?.quiz ? `${checks.quiz.correct}/${checks.quiz.total}` : '尚未完成'}</span>${lesson.exercise ? `<span class="${checks?.practice?.passed === lesson.exercise.cases.length ? 'checked' : ''}">${icon('code')}练习自测 ${checks?.practice ? `${checks.practice.passed}/${checks.practice.total}` : '尚未完成'}</span>` : ''}`;
+    mark.setAttribute('aria-pressed', String(marked));
+    mark.innerHTML = icon('check') + (marked ? '已标记理解' : '我已理解这一课');
+    $('.lesson-progress-badges').innerHTML =
+      `<span>自评　${marked ? '已理解' : '未标记'}</span><span>理解检查　${checks?.quiz?.correct ?? '–'} / ${lesson.quiz.length}</span>${lesson.exercise ? `<span>练习自测　${checks?.practice?.passed ?? '–'} / ${lesson.exercise.cases.length}</span>` : ''}`;
   }
-  paintSummary();
-  function ensure(tab: string) {
-    if (tab === 'observe' && !example) {
-      example = mountExecution(root.querySelector<HTMLElement>('.lesson-workspace')!, {
-        language,
-        lesson: id,
-        code: lesson.code,
-        input: lesson.input,
-        files: lesson.files,
-        view: lesson.view,
-        compact: false,
-      });
-      prediction.value = example.draft.prediction;
+  const activeProgram = (source: TraceOrigin) => {
+    const href = traceURL(language, lesson, source);
+    $<HTMLAnchorElement>('#side-trace').href = href;
+    const header = document.querySelector<HTMLAnchorElement>('.mast [data-trace]');
+    if (header) header.href = href;
+  };
+  let visibleSource: TraceOrigin = 'sample';
+  function showSupplement(i?: number) {
+    if (supplement) {
+      supplement.dispose();
+      $('.supplemental-workspace').replaceChildren();
+      supplement = undefined;
     }
-    if (tab === 'quiz' && !disposeQuiz)
-      disposeQuiz = mountQuiz(
-        root.querySelector<HTMLElement>('#panel-quiz')!,
-        language,
-        lesson,
-        paintSummary
-      );
-    if (tab === 'exercise' && lesson.exercise && !disposeExercise)
-      disposeExercise = mountExercise(
-        root.querySelector<HTMLElement>('#panel-exercise')!,
-        language,
-        lesson,
-        paintSummary
-      );
-  }
-  function tab(name: string) {
-    if (!tabs.some(([id]) => id === name)) return;
-    currentTab = name;
-    root.querySelectorAll<HTMLElement>('[data-lesson-tab]').forEach((button) => {
-      const active = button.dataset.lessonTab === name;
-      button.classList.toggle('selected', active);
-      button.setAttribute('aria-selected', String(active));
-      button.tabIndex = active ? 0 : -1;
-    });
-    root
-      .querySelectorAll<HTMLElement>('.lesson-panel')
-      .forEach((panel) => (panel.hidden = panel.id !== `panel-${name}`));
-    ensure(name);
-  }
-  function supplementClick(event: Event) {
-    const target = (event.target as Element).closest<HTMLElement>(
-      '[data-teaching-example],[data-close-teaching-example]'
-    );
-    if (!target) return;
-    const original = root.querySelector<HTMLElement>('.lesson-workspace')!;
-    const extra = root.querySelector<HTMLElement>('.supplemental-active')!;
-    const experiment = root.querySelector<HTMLElement>('.lesson-experiment')!;
-    const expected = root.querySelector<HTMLElement>('#panel-observe > .expected-output')!;
-    supplement?.dispose();
-    supplement = undefined;
-    if (target.hasAttribute('data-close-teaching-example')) {
-      extra.hidden = true;
-      original.hidden = false;
-      experiment.hidden = false;
-      expected.hidden = false;
-      return;
-    }
-    const item = supplements[Number(target.dataset.teachingExample)];
+    const item = i === undefined ? undefined : supplements[i];
+    $('.lesson-workspace').hidden = !!item;
+    $('.supplemental-active').hidden = !item;
+    $('.original-output').hidden = !!item;
+    $('.prediction-input').closest('blockquote')!.hidden = !!item;
+    const source: TraceOrigin = item ? `teaching/${item.id}` : 'sample';
+    visibleSource = source;
+    activeProgram(source);
+    $<HTMLAnchorElement>('.sample-link').href = traceURL(language, lesson, source);
     if (!item) return;
-    tab('observe');
-    original.hidden = true;
-    experiment.hidden = true;
-    expected.hidden = true;
-    extra.hidden = false;
-    extra.querySelector('h2')!.textContent = item.title;
-    extra.querySelector('p')!.textContent = item.description;
-    extra.querySelector('.expected-output pre')!.textContent = item.expectedOutput || '（无标准输出）';
-    supplement = mountExecution(extra.querySelector<HTMLElement>('.supplemental-workspace')!, {
-      language,
-      lesson: `${id}:teaching:${item.id}`,
-      code: item.code,
-      input: item.input,
-      view: lesson.view,
-    });
-    extra.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    extra.querySelector<HTMLButtonElement>('[data-close-teaching-example]')!.focus({ preventScroll: true });
+    $('.supplemental-active h2').textContent = item.title;
+    $('.supplemental-active p').textContent = item.description;
+    $('.supplemental-active pre').textContent = item.expectedOutput || '（没有标准输出）';
+    supplement = mountExecution($('.supplemental-workspace'), courseProgram(language, lesson, source));
+  }
+  function prepareExample() {
+    example?.dispose();
+    const seed = courseProgram(language, lesson);
+    const sync = () => {
+      if (special) $('#illustration-note').hidden = example.draft.code === seed.code;
+    };
+    example = mountExecution($('.lesson-workspace'), { ...seed, onDraftChange: sync });
+    prediction.value = example.draft.prediction;
+    if (special) {
+      const { n, increment } = controls,
+        result = 2 * (n + Number(increment));
+      $('.lead').textContent = `把 ${n} 交给一个函数，拿回来的是 ${result}。那么，原来的 ${n} 还在吗？`;
+      $('#number').textContent = String(n);
+      $('#response').textContent = `n = ${n}　 result = ${result}`;
+      $<HTMLButtonElement>('#less').disabled = n <= -9;
+      $<HTMLButtonElement>('#more').disabled = n >= 12;
+      $('#flight').innerHTML = flight();
+      sync();
+    }
+    showSupplement();
+  }
+  prepareExample();
+  prediction.oninput = () => {
+    example.draft.prediction = prediction.value;
+  };
+  if (special) {
+    $('#less').onclick = () => {
+      controls.n--;
+      prepareExample();
+    };
+    $('#more').onclick = () => {
+      controls.n++;
+      prepareExample();
+    };
+    $('#plusOne').onchange = () => {
+      controls.increment = $<HTMLInputElement>('#plusOne').checked;
+      prepareExample();
+    };
+  }
+  const disposeQuiz = mountQuiz($('#panel-quiz'), language, lesson, paintSummary);
+  const disposeExercise = lesson.exercise
+    ? mountExercise($('#panel-exercise'), language, lesson, paintSummary)
+    : undefined;
+  paintSummary();
+  if (returning?.startsWith('teaching/'))
+    showSupplement(supplements.findIndex((s) => 'teaching/' + s.id === returning));
+  else if (returning === 'exercise') activeProgram('exercise');
+  function focus(e: Event) {
+    const t = e.target as Element;
+    if (t.closest('#panel-exercise')) activeProgram('exercise');
+    else if (t.closest('#panel-observe')) activeProgram(visibleSource);
   }
   let comparisonLanguage = related[0]?.language;
   function paintComparison() {
     const item = related.find((item) => item.language === comparisonLanguage);
     if (!item) return;
     comparison?.destroy();
-    drawer.innerHTML = `<div class="comparison-header"><span class="eyebrow">ANOTHER LANGUAGE, ANOTHER MODEL</span><button class="icon-button button small" data-lesson-action="close-comparison" aria-label="关闭语言对照">${icon('close')}</button><h2>相近概念，<br>看清语义差异。</h2></div><div class="comparison-language-tabs">${related.map((r) => `<button class="${r.language === comparisonLanguage ? 'selected' : ''}" data-comparison="${r.language}" aria-pressed="${r.language === comparisonLanguage}">${languageNames[r.language]}</button>`).join('')}</div><div class="comparison-explanation"><span class="eyebrow gold">${languageNames[item.language]} · ${esc(item.lesson.title)}</span><p>${esc(item.lesson.summary)}</p><p>${esc(item.lesson.sections[0].body)}</p></div><div class="comparison-code"></div><a class="button quiet" href="${lessonUrl(item.language, item.lesson.id)}">阅读完整对应课程${icon('arrow')}</a><div class="comparison-footnote">相近主题可比较，不代表语言机制完全等价；示例耗时不能用于推断语言整体性能。</div>`;
+    drawer.innerHTML = `<div class="comparison-header"><span class="eyebrow">ANOTHER LANGUAGE, ANOTHER MODEL</span><button class="icon-button button small" data-lesson-action="close-comparison" aria-label="关闭语言对照">${icon('close')}</button><h2>语言对照</h2></div><div class="comparison-language-tabs">${related.map((r) => `<button class="${r.language === comparisonLanguage ? 'selected' : ''}" data-comparison="${r.language}" aria-pressed="${r.language === comparisonLanguage}">${languageNames[r.language]}</button>`).join('')}</div><div class="comparison-explanation"><span class="eyebrow gold">${languageNames[item.language]} · ${esc(item.lesson.title)}</span><p>${esc(item.lesson.summary)}</p><p>${esc(item.lesson.sections[0].body)}</p></div><div class="comparison-code"></div><a class="button quiet" href="${lessonUrl(item.language, item.lesson.id)}">阅读完整对应课程${icon('arrow')}</a><div class="comparison-footnote">相近主题可比较，不代表语言机制完全等价；示例耗时不能用于推断语言整体性能。</div>`;
     comparison = new CodeEditor(
       drawer.querySelector<HTMLElement>('.comparison-code')!,
       item.language,
@@ -168,94 +221,58 @@ export function mountLesson(root: HTMLElement, language: CourseLanguage, id: Les
       { readonly: true, label: `${languageNames[item.language]} 对照示例` }
     );
   }
-  function toggleComparison(open: boolean) {
-    drawerOpen = open;
-    drawer.hidden = !open;
-    shell.classList.toggle('comparison-open', open);
-    root.querySelector('.compare-open')?.setAttribute('aria-expanded', String(open));
-    if (open) paintComparison();
-    else {
-      comparison?.destroy();
-      comparison = undefined;
-    }
-  }
-  const click = (event: Event) => {
-    const target = (event.target as Element).closest<HTMLElement>(
-      '[data-lesson-tab],[data-goto],[data-lesson-action],[data-comparison]'
+  const items = Array.from(root.querySelectorAll<HTMLButtonElement>('.outline-index [data-part]'));
+  const points = items.map((b) => $('#' + b.dataset.part));
+  const update = () => {
+    const at = points.reduce(
+      (n, el, i) => (el.getBoundingClientRect().top < window.innerHeight * 0.35 ? i : n),
+      0
     );
-    if (!target) return;
-    if (target.dataset.lessonTab) tab(target.dataset.lessonTab);
-    else if (target.dataset.goto) {
-      tab(target.dataset.goto);
-      root.querySelector<HTMLElement>(`[data-lesson-tab="${currentTab}"]`)!.focus();
-    } else if (target.dataset.comparison) {
-      comparisonLanguage = target.dataset.comparison as CourseLanguage;
+    items.forEach((b, i) => b.classList.toggle('active', i === at));
+  };
+  update();
+  function click(e: Event) {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button');
+    if (!b) return;
+    const data = b.dataset;
+    if (data.teachingExample !== undefined || data.closeTeachingExample !== undefined) {
+      showSupplement(data.teachingExample === undefined ? undefined : Number(data.teachingExample));
+      $('#panel-observe').scrollIntoView({ block: 'start' });
+    } else if (data.part) {
+      $('#' + data.part).scrollIntoView({ block: 'start' });
+    } else if (data.lessonAction === 'comparison') {
       paintComparison();
-    } else if (target.dataset.lessonAction === 'comparison') toggleComparison(!drawerOpen);
-    else if (target.dataset.lessonAction === 'close-comparison') {
-      toggleComparison(false);
-      root.querySelector<HTMLButtonElement>('.compare-open')?.focus();
-    } else if (target.dataset.lessonAction === 'mark') {
-      const p = readProgress(),
-        marked = p.completed.includes(key);
-      p.completed = marked ? p.completed.filter((k) => k !== key) : [...p.completed, key];
-      if (!saveProgress(p)) {
-        toast('浏览器未能保存个人标记。');
-        return;
-      }
-      target.setAttribute('aria-pressed', String(!marked));
-      target.innerHTML = icon('check') + (marked ? '我已理解这一课' : '已标记理解');
+      drawer.showModal();
+    } else if (data.comparison) {
+      comparisonLanguage = data.comparison as CourseLanguage;
+      paintComparison();
+    } else if (data.lessonAction === 'close-comparison') drawer.close();
+    else if (data.lessonAction === 'mark') {
+      const p = readProgress();
+      p.completed = p.completed.includes(key) ? p.completed.filter((k) => k !== key) : [...p.completed, key];
+      if (!saveProgress(p)) toast('浏览器未能保存个人标记。');
       paintSummary();
     }
-  };
-  const changePrediction = () => {
-    if (example) example.draft.prediction = prediction.value;
-  };
-  const keydown = (event: KeyboardEvent) => {
-    if ((event.target as Element).closest('.directory-drawer')) return;
-    if (event.key === 'Escape' && drawerOpen) {
-      toggleComparison(false);
-      root.querySelector<HTMLButtonElement>('.compare-open')?.focus();
-      return;
-    }
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-lesson-tab]');
-    if (!target) return;
-    const i = tabs.findIndex(([name]) => name === target.dataset.lessonTab);
-    let next = i;
-    if (event.key === 'ArrowRight') next = (i + 1) % tabs.length;
-    else if (event.key === 'ArrowLeft') next = (i + tabs.length - 1) % tabs.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = tabs.length - 1;
-    else return;
-    event.preventDefault();
-    tab(tabs[next][0]);
-    root.querySelector<HTMLElement>(`[data-lesson-tab="${tabs[next][0]}"]`)!.focus();
-  };
-  const codeDetails = root.querySelector<HTMLDetailsElement>('.lesson-code-preview')!;
-  const previewToggle = () => {
-    if (codeDetails.open && !preview)
-      preview = new CodeEditor(root.querySelector<HTMLElement>('.preview-editor')!, language, lesson.code, {
-        readonly: true,
-        label: '本课示例预览',
-      });
+  }
+  drawer.onclose = () => {
+    comparison?.destroy();
+    comparison = undefined;
   };
   root.addEventListener('click', click);
-  root.addEventListener('click', supplementClick);
-  root.addEventListener('keydown', keydown);
-  prediction.addEventListener('input', changePrediction);
-  codeDetails.addEventListener('toggle', previewToggle);
+  root.addEventListener('focusin', focus);
+  root.addEventListener('pointerdown', focus);
+  window.addEventListener('scroll', update, { passive: true });
   return () => {
-    example?.dispose();
+    example.dispose();
     supplement?.dispose();
-    disposeQuiz?.();
+    disposeQuiz();
     disposeExercise?.();
-    preview?.destroy();
     comparison?.destroy();
+    comparison = undefined;
     disposeDirectory();
     root.removeEventListener('click', click);
-    root.removeEventListener('click', supplementClick);
-    root.removeEventListener('keydown', keydown);
-    prediction.removeEventListener('input', changePrediction);
-    codeDetails.removeEventListener('toggle', previewToggle);
+    root.removeEventListener('focusin', focus);
+    root.removeEventListener('pointerdown', focus);
+    window.removeEventListener('scroll', update);
   };
 }

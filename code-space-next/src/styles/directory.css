@@ -67,47 +67,6 @@ body:has(.directory-drawer[open]) {
   overscroll-behavior: contain;
   padding: 15px;
 }
-.course-directory-page {
-  max-width: 1180px;
-  margin: auto;
-  padding: clamp(20px, 3vw, 42px) clamp(16px, 3vw, 38px) 46px;
-}
-.course-directory-hero {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 28px;
-  padding: 24px 0 20px;
-}
-.course-directory-hero h1 {
-  margin: 6px 0 9px;
-  font-size: clamp(27px, 3.4vw, 38px);
-  font-weight: 550;
-}
-.course-directory-hero p {
-  color: #9bb1c6;
-  font-size: 13px;
-  line-height: 1.8;
-}
-.course-directory-hero .button {
-  flex: none;
-}
-.course-directory-summary {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 18px;
-  padding: 10px 0 18px;
-  color: #8da5bb;
-  font-size: 11px;
-}
-.course-directory-summary summary {
-  cursor: pointer;
-}
-.course-directory-summary ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-}
 .course-directory-filter {
   display: flex;
   align-items: center;
@@ -194,12 +153,6 @@ body:has(.directory-drawer[open]) {
 }
 .directory-chapter-name strong {
   font-size: 14px;
-}
-.directory-chapter-name small,
-.directory-lesson-label small {
-  color: #829bb1;
-  font-size: 11px;
-  line-height: 1.65;
 }
 .directory-chapter-count {
   flex: none;
@@ -296,17 +249,6 @@ body:has(.directory-drawer[open]) {
 }
 .directory-drawer .directory-group nav > a[hidden] {
   display: none;
-}
-@media (min-width: 900px) {
-  .course-directory-page .course-directory-lessons {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 650px) {
-  .course-directory-hero {
-    flex-direction: column;
-    align-items: start;
-  }
 }
 @keyframes open-directory {
   from {

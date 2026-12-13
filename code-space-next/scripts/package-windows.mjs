@@ -4,16 +4,14 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
-const [clockArgument, outputArgument] = process.argv.slice(2);
-if (!clockArgument || !outputArgument) {
-  throw new Error('用法：pnpm package:windows <天文钟源码目录> <新的输出目录>');
-}
+const args = process.argv.slice(2);
+if (args.length !== 1 && args.length !== 2) throw new Error('用法：pnpm package:windows <新的输出目录>');
+const outputArgument = args.at(-1);
 if (process.platform !== 'win32' || process.arch !== 'x64') {
   throw new Error('请使用 Windows x64 的 Node 在 Windows 打包机上生成此安装包。');
 }
 
 const project = fileURLToPath(new URL('../', import.meta.url));
-const clock = realpathSync(resolve(clockArgument));
 const requested = resolve(outputArgument);
 const output = join(realpathSync(dirname(requested)), basename(requested));
 const nodeLicense = realpathSync(join(dirname(process.execPath), 'LICENSE'));
@@ -25,7 +23,7 @@ const caddyLicense = realpathSync(process.env.ASTRA_CADDY_LICENSE);
 mkdirSync(output);
 
 const site = join(output, 'site');
-const web = spawnSync(process.execPath, [join(project, 'scripts/package-pages.mjs'), clock, site], {
+const web = spawnSync(process.execPath, [join(project, 'scripts/package-pages.mjs'), site], {
   cwd: project,
   env: { ...process.env, VITE_ASTRA_COMPILE_URL: '../api/compile' },
   stdio: 'inherit',
@@ -54,7 +52,16 @@ await build({
     rolldownOptions: { output: { entryFileNames: 'compiler-process.mjs' } },
   },
 });
-for (const file of ['windows-host.mjs', 'authorization.mjs', 'dns.mjs', 'caddy-wrapper.mjs', 'workbench.mjs', 'workbench.html', 'settings.mjs', 'settings-crypto.ps1']) {
+for (const file of [
+  'windows-host.mjs',
+  'authorization.mjs',
+  'dns.mjs',
+  'caddy-wrapper.mjs',
+  'workbench.mjs',
+  'workbench.html',
+  'settings.mjs',
+  'settings-crypto.ps1',
+]) {
   copyFileSync(join(project, 'server', file), join(host, file));
 }
 const node = join(output, 'node');
@@ -65,7 +72,11 @@ for (const file of ['Start-Code-Space.cmd', 'Start-Workbench.cmd']) {
   const script = readFileSync(join(project, 'server', file), 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(join(output, file), script, 'utf8');
 }
-writeFileSync(join(output, 'README.txt'), `\uFEFF${readFileSync(join(project, 'server', 'README.md'), 'utf8')}`, 'utf8');
+writeFileSync(
+  join(output, 'README.txt'),
+  `\uFEFF${readFileSync(join(project, 'server', 'README.md'), 'utf8')}`,
+  'utf8'
+);
 mkdirSync(join(output, 'caddy'));
 copyFileSync(caddyBinary, join(output, 'caddy', 'caddy.exe'));
 copyFileSync(caddyLicense, join(output, 'caddy', 'LICENSE'));

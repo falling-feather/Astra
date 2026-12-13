@@ -1,10 +1,11 @@
 import type { TraceFrame, Variable } from '../types.ts';
 export function changesAt(
   frames: TraceFrame[],
-  index: number
+  index: number,
+  referenceIndex = index - 1
 ): Map<string, { before: Variable['value'] | undefined; after: Variable['value'] }> {
   const previous = new Map<string, Variable['value']>(
-    (frames[index - 1]?.scopes || []).flatMap((s) =>
+    (frames[referenceIndex]?.scopes || []).flatMap((s) =>
       s.variables.map((v) => [`${s.id}:${v.name}`, v.value] as const)
     )
   );

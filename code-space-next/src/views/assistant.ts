@@ -1,3 +1,4 @@
+import { lessonText } from '../ui/lesson-text.ts';
 import {
   courseLanguages,
   getCourse,
@@ -117,7 +118,7 @@ export function mountAssistant(root: HTMLElement) {
     const target = root.querySelector<HTMLElement>('.studio-preview-body');
     if (!target) return;
     const lesson = getLesson(active.language, active.lessonId)!;
-    target.innerHTML = `<span class="eyebrow gold">${esc(languageNames[active.language])} · 课程预览</span><h2>${esc(lesson.title)}</h2><div class="studio-preview-sections">${active.sections.map((section) => `<section><h3>${esc(section.title || '未填写标题')}</h3><p>${esc(section.body || '正文尚未填写。')}</p></section>`).join('')}</div><h3 class="studio-preview-examples-title">补充程序例子 · ${active.examples.length}</h3>${active.examples.length ? active.examples.map((example) => `<div class="studio-preview-example"><b>${esc(example.title || '未填写标题')}</b><p>${esc(example.description)}</p><pre><code>${esc(example.code)}</code></pre></div>`).join('') : '<p class="muted">还没有添加补充例子。</p>'}`;
+    target.innerHTML = `<span class="eyebrow gold">${esc(languageNames[active.language])} · 课程预览</span><h2>${esc(lesson.title)}</h2><div class="studio-preview-sections">${active.sections.map((section) => `<section><h3>${esc(section.title || '未填写标题')}</h3>${lessonText(section.body || '正文尚未填写。')}</section>`).join('')}</div><h3 class="studio-preview-examples-title">补充程序例子 · ${active.examples.length}</h3>${active.examples.length ? active.examples.map((example) => `<div class="studio-preview-example"><b>${esc(example.title || '未填写标题')}</b><p>${esc(example.description)}</p><pre><code>${esc(example.code)}</code></pre></div>`).join('') : '<p class="muted">还没有添加补充例子。</p>'}`;
   }
   function render() {
     cancelRun();
@@ -129,8 +130,7 @@ export function mountAssistant(root: HTMLElement) {
     root.innerHTML = `<section class="teaching-studio${enter}">
       <header class="studio-heading">
         <div class="studio-identity">
-          <span class="studio-emblem" aria-hidden="true">${icon('book')}</span>
-          <div><h1>助教内容工作台</h1><p>编辑知识点、试运行例题，再把内容包交给管理员发布。</p></div>
+          <div><div class="overline">TEACHING STUDIO　✦</div><h1>助教工作台</h1><p>编辑课文、试运行例题，导出内容包交给管理员审核。</p></div>
         </div>
         <div class="studio-actions">
           <button class="button quiet" data-studio-action="choose-file">导入内容包</button>

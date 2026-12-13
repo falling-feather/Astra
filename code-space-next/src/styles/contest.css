@@ -418,73 +418,11 @@
   grid-template-columns: minmax(0, 1fr) 265px;
   gap: 24px;
 }
-.contest-topic-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 21px 0 9px;
-  font-size: 10px;
-}
-.contest-topic-meta > span {
-  border: 1px solid #75d4dc2c;
-  color: var(--cyan);
-  background: #75d4dc06;
-  padding: 2px 8px;
-  border-radius: 3px;
-}
-.contest-topic-meta > span:nth-child(2) {
-  color: var(--gold);
-  border-color: #e4be7d30;
-}
 .contest-main .algorithm-page-heading h1 {
   font-size: 29px;
 }
 .contest-main .algorithm-page-heading p {
   font-size: 14px;
-}
-.contest-task {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  justify-content: space-between;
-  padding: 17px 21px;
-  background: #e4be7d08;
-  border: 1px solid #e4be7d20;
-  border-radius: 6px;
-  margin-bottom: 15px;
-}
-.contest-task p {
-  color: #b7c5d6;
-  font-size: 12px;
-  margin-top: 7px;
-  line-height: 1.8;
-}
-.contest-comparison {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  font-size: 11px;
-  color: var(--muted);
-  padding: 0 2px 16px;
-  flex-wrap: wrap;
-}
-.contest-comparison > .icon {
-  width: 17px;
-  color: var(--cyan);
-}
-.contest-comparison > button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-left: auto;
-  padding: 4px 0;
-  background: none;
-  border: 0;
-  color: var(--cyan);
-  font-size: 11px;
-}
-.contest-comparison > button > .icon {
-  width: 14px;
 }
 .contest-workbench {
   border: 1px solid #7797b631;
@@ -495,24 +433,6 @@
 .contest-workbench:focus-visible {
   outline: 1px solid var(--cyan);
   outline-offset: 3px;
-}
-.contest-stage-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #8da7be;
-  font-size: 10px;
-  border-bottom: 1px solid var(--line);
-  padding: 13px 19px;
-}
-.contest-stage-heading > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.contest-stage-count {
-  font-family: var(--mono);
-  font-size: 11px;
 }
 .contest-scene {
   padding: 16px;
@@ -1333,11 +1253,6 @@
   color: #627e97;
   line-height: 1.85;
 }
-.contest-main .algorithm-page-heading .contest-prerequisite {
-  margin-top: 10px;
-  color: #8ca5bd;
-  font-size: 11px;
-}
 .contest-prerequisite > span {
   margin-right: 5px;
   color: var(--gold);
@@ -1565,12 +1480,6 @@
   }
   .scene-panel {
     padding: 11px;
-  }
-  .contest-task {
-    padding: 15px;
-  }
-  .contest-task > .button {
-    padding: 8px 9px;
   }
   .contest-main .algorithm-page-heading h1 {
     font-size: 24px;
